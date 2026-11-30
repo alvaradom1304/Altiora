@@ -494,7 +494,16 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
             blocks.append(AGY_LIMITS)
     retired = {}  # modelo retirado = proveedor no disponible: respaldo explicito y registrado, nunca silencioso
     for p in order:
-        if p != "det" and available.get(p) and (why := retired_reason(model_for(p, prof["effort"], cfg), cfg, provider=p)):
+        if p == "det" or not available.get(p):
+            continue
+        if p == "agy" and not cfg.get("retired_models"):
+            # Sin catalogo no se puede descartar un modelo de agy retirado: falla cerrado solo para agy.
+            available[p], retired[p] = False, "agy bloqueado: falta retired_models en profiles.json"
+        elif p == "agy" and prof["effort"] not in cfg["models"].get("agy", {}):
+            # agy combina --model con --effort (sonda 2026-11-28: gemini-3.8-flash + low -> gemini-3.8-flash-low);
+            # sin variante para ese esfuerzo el id resultante no existe: no se degrada en silencio.
+            available[p], retired[p] = False, f"agy sin variante de modelo para el esfuerzo {prof['effort']}"
+        elif why := retired_reason(model_for(p, prof["effort"], cfg), cfg, provider=p):
             available[p], retired[p] = False, why
     chosen = next((p for p in order if available.get(p)), None)
     cmd: list[str] = []

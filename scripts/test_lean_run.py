@@ -203,6 +203,22 @@ class DelegacionTest(unittest.TestCase):
         self.assertEqual((r["provider"], r["fallback_used"]), ("codex", True))
         self.assertEqual(r["retired_catalog"], "PRESENTE")
 
+    def test_agy_effort_without_model_variant_is_skipped(self):
+        cfg = copy.deepcopy(CFG)
+        cfg.setdefault("retired_models", {"x-retirado": {"date": "2000-01-01"}})
+        r = pf(args(profile="advanced", provider="agy", effort="max", reason="prueba", accept_agy_limits=True), cfg=cfg)
+        self.assertNotEqual(r["provider"], "agy")
+        self.assertIn("sin variante", r["retired_skipped"]["agy"])
+
+    def test_missing_retired_catalog_blocks_agy_even_when_accepted(self):
+        cfg = copy.deepcopy(CFG)
+        cfg.pop("retired_models", None)
+        r = pf(args(profile="standard", provider="agy", accept_agy_limits=True), cfg=cfg)
+        self.assertTrue(r["retired_catalog"].startswith("AUSENTE"))
+        self.assertNotEqual(r["provider"], "agy")
+        self.assertIn("falta retired_models", r["retired_skipped"]["agy"])
+        self.assertEqual(pf(args(), cfg=cfg)["provider"], "claude")  # claude y codex no cambian
+
     def test_profile_models_are_not_retired(self):
         stale = {f"{p}/{e}": m for p, t in CFG["models"].items() for e, m in t.items()
                  if lean.retired_reason(m, CFG, provider=p)}
@@ -567,6 +583,20 @@ AGY_ERROR = json.dumps({"conversation_id": "", "status": "ERROR", "response": ""
 
 class AntigravityTest(unittest.TestCase):
     """Correcciones Antigravity (sondas reales agy 1.4.12, 2026-11-28)."""
+
+    def setUp(self):
+        # Estas pruebas cubren la mecanica de agy con el catalogo de retirados presente (estado tras aplicar el
+        # parche de profiles.json); la ausencia del catalogo la cubre test_missing_retired_catalog_blocks_agy...
+        self._had_catalog = "retired_models" in CFG
+        if not self._had_catalog:
+            CFG["retired_models"] = {"modelo-de-prueba-retirado": {"date": "2000-01-01"}}
+        self._orig_load = lean.load_config
+        lean.load_config = lambda *a, **k: copy.deepcopy(CFG)
+
+    def tearDown(self):
+        lean.load_config = self._orig_load
+        if not self._had_catalog:
+            CFG.pop("retired_models", None)
 
     def _main(self, d, fake_run, *extra):
         task = Path(d) / "t.txt"
