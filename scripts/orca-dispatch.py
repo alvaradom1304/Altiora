@@ -154,6 +154,35 @@ DOMAIN_RULES: list[dict[str, Any]] = [
         ],
     },
     {
+        "domain": "research-intelligence",
+        "title": "Investigacion de Mercado, Competencia, Redes Sociales, Tendencias y Analisis Visual",
+        "agent": "antigravity",
+        "orca_agent": "antigravity",
+        "rationale": (
+            "Antigravity combina navegacion web, busqueda y analisis multimodal con cuota propia: "
+            "candidato preferente para investigar si el runtime lo verifica. Ejecutarlo exige "
+            "autorizacion explicita del fundador (--accept-agy-limits); sin ella se pide permiso o se usa el respaldo."
+        ),
+        "keywords": [
+            "investigacion", "investigación", "investigar", "estudio de mercado", "mercado",
+            "competencia", "competidor", "competitiv", "tendencia", "referencias creativas",
+            "referentes", "redes sociales", "social listening", "navegacion web", "navegación web",
+            "cientific", "científic",
+            "analisis visual", "análisis visual", "investigacion audiovisual",
+        ],
+        "default_skills": [
+            "market-research",
+            "competitor-analysis",
+            "top10-video-research",
+            "creative-deconstruction-originality",
+            "business-social-audit",
+        ],
+        "owned_paths": [
+            "docs/research/",
+            "references/",
+        ],
+    },
+    {
         "domain": "client-content",
         "title": "Contenido de Cliente: Carruseles, Reels, Captions y Calendario",
         "agent": "claude",
@@ -481,7 +510,7 @@ Estudia el encargo con cuidado y decide cómo repartirlo entre tres IA trabajado
 IA disponibles y fortalezas:
 - codex: razonamiento analítico, finanzas, pricing, backend, APIs, n8n, Python, seguridad y validación.
 - claude: narrativa de marca, copywriting, propuestas comerciales, Meta Ads, UX y componentes React/Next.js.
-- antigravity: escenas 3D/WebGL, shaders, GSAP/scroll, auditoría visual en navegador; también sirve como respaldo general con cuota independiente.
+- antigravity: investigación de mercado, competencia, redes sociales, tendencias y referencias creativas; navegación web y análisis visual; escenas 3D/WebGL, shaders, GSAP/scroll y auditoría visual en navegador. Su ejecución local exige autorización explícita del fundador.
 IA sin créditos ahora mismo (NO asignarlas): {', '.join(blocked) or 'ninguna'}.
 
 Dominios válidos:
@@ -496,7 +525,7 @@ Esfuerzo de razonamiento (elige por flujo, no por mensaje):
 
 Reglas:
 - Elige el esfuerzo MÁS BAJO que cumpla el criterio de aceptación; sube solo con un motivo concreto del encargo.
-- No asignes a antigravity tareas fuera de 3D/WebGL/shaders/GSAP/auditoría visual: razona caro. Úsalo fuera de ese dominio solo si codex y claude están sin créditos.
+- Asigna a antigravity la investigación (mercado, competencia, redes sociales, tendencias, referencias, científica, audiovisual), la navegación web, el análisis visual y el 3D/WebGL. En marketing, dirección cinematográfica, análisis multimodal, ingeniería, animación/Blender y revisión independiente es candidato competitivo: elige por capacidad verificada, calidad, cuota, latencia y costo de coordinación, no por exclusividad.
 - Usa el mínimo número de flujos: uno si el encargo es de un solo dominio. Divide solo cuando haya trabajo realmente independiente.
 - Cada flujo necesita un objetivo concreto y verificable, en español.
 - 'depends_on' lista los números (empezando en 1, según el orden de 'streams') de los flujos cuyo resultado necesita este flujo antes de empezar; vacío si es independiente. Ordena los flujos para que las dependencias vayan antes.
@@ -653,9 +682,9 @@ MODEL_HINTS = {
         "default": "Considera alias opus para problemas exigentes, pero verifica disponibilidad y el esfuerzo admitido.",
     },
     "antigravity": {
-        "low": "Candidato: Gemini 3.8 Flash; confirma el identificador con agy models.",
-        "medium": "Candidato: Gemini 4 Hydrogen o Gemini 3.8 Flash; confirma disponibilidad.",
-        "default": "Considera Gemini 4 Argon/Carbon o Orchestrator si está habilitado. Orchestrator tiene esfuerzo fijo. Confirma con agy models.",
+        "low": "Candidato: Gemini 4 Hydrogen (gemini-4-hydrogen-low); confirma el identificador con agy models.",
+        "medium": "Candidato: Gemini 4 Hydrogen o Neon (variante -medium); confirma disponibilidad.",
+        "default": "Considera Gemini 4 Neon/Carbon o Orchestrator si está habilitado. Gemini 3.8 Flash y 4 Argon se retiran el 2026-11-30. Orchestrator tiene esfuerzo fijo. Confirma con agy models.",
     },
 }
 
@@ -792,6 +821,10 @@ def ensure_orca_run(state: dict[str, Any], objective: str) -> tuple[str | None, 
     return None, None
 
 
+AGY_LAUNCH_BLOCK = ("antigravity no se lanza sin --accept-agy-limits: terminal y MCP globales sin restriccion "
+                    "garantizable; exige autorizacion expresa del fundador para esta tarea")
+
+
 def launch_worker(agent_id: str, stream: dict[str, Any]) -> dict[str, Any]:
     """Lanza un worker de Orca con el encargo; indica si es un reenvío por falta de cuota."""
     prompt_text = f"{stream['spec']}\n\nEjecuta tu flujo asignado y reporta hallazgos o cambios verificados."
@@ -808,6 +841,7 @@ def dispatch_to_orca(
     streams: list[dict[str, Any]],
     launch_workers: bool = False,
     watch_seconds: int = 60,
+    accept_agy_limits: bool = False,
 ) -> dict[str, Any]:
     state = load_orchestration_state()
     run_id, coord_handle = ensure_orca_run(state, message)
@@ -849,6 +883,9 @@ def dispatch_to_orca(
 
         if launch_workers and stream.get("blocked"):
             task_record["blocked"] = stream["reroute_reason"]
+        elif launch_workers and stream["orca_worker_agent"] == "antigravity" and not accept_agy_limits:
+            # Misma puerta que lean_run: AGY (terminal y MCP globales sin restriccion) exige aceptacion expresa.
+            task_record["blocked"] = AGY_LAUNCH_BLOCK
         elif launch_workers and stream.get("depends_on"):
             # No se lanza hasta que terminen sus dependencias; se relanza con un nuevo dispatch.
             task_record["waiting_on"] = stream["depends_on"]
@@ -931,6 +968,11 @@ def main() -> int:
         "--launch-workers",
         action="store_true",
         help="Además de crear las tareas, lanza las terminales de los agentes (codex/claude) en Orca.",
+    )
+    parser.add_argument(
+        "--accept-agy-limits",
+        action="store_true",
+        help="Autorizacion expresa del fundador para lanzar workers de antigravity (sin ella se bloquean).",
     )
     parser.add_argument(
         "--router",
@@ -1039,6 +1081,7 @@ def main() -> int:
             streams,
             launch_workers=args.launch_workers,
             watch_seconds=args.watch_seconds,
+            accept_agy_limits=args.accept_agy_limits,
         )
         result["orca_dispatch"] = dispatch_info
 

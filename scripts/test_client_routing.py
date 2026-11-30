@@ -88,6 +88,14 @@ class DomainTest(unittest.TestCase):
         streams = dispatcher.classify_message("Carrusel para Instagram y componente React de la landing", projects={})
         self.assertEqual({s["domain"] for s in streams}, {"client-content", "brand-copy-frontend"})
 
+    def test_research_routes_to_antigravity_and_declares_backup_chain(self):
+        for msg in ("Investigación de mercado de empleo en Costa Rica", "Inteligencia competitiva de agencias",
+                    "Investigacion cientifica sobre retencion de video"):
+            streams = dispatcher.classify_message(msg, projects={})
+            self.assertEqual([(s["domain"], s["preferred_ai"]) for s in streams],
+                             [("research-intelligence", "antigravity")], msg)
+        self.assertEqual(dispatcher.FALLBACK_CHAIN["antigravity"], ["claude", "codex"])
+
 
 class ProjectTest(unittest.TestCase):
     def setUp(self):
