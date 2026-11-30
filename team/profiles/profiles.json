@@ -111,10 +111,20 @@
       "xhigh": "gpt-6.1-sol"
     },
     "agy": {
-      "low": "gemini-3.8-flash",
-      "medium": "gemini-3.8-flash",
-      "high": "gemini-4-argon"
+      "low": "gemini-4-hydrogen",
+      "medium": "gemini-4-hydrogen",
+      "high": "gemini-4-neon",
+      "xhigh": "gemini-4-neon"
     }
+  },
+  "retired_models": {
+    "gemini-3.8-flash": {"date": "2026-11-30", "source": "https://antigravity.google/docs/models", "providers": ["agy"]},
+    "gemini-4-argon": {"date": "2026-11-30", "source": "https://antigravity.google/docs/models", "providers": ["agy"]},
+    "gpt-oss-120b": {"date": "2026-11-30", "source": "https://antigravity.google/docs/models", "providers": ["agy"]},
+    "claude-sonnet-4-6": {"date": "2026-11-30", "source": "https://antigravity.google/docs/models", "providers": ["agy"]},
+    "claude-opus-4-6": {"date": "2026-11-30", "source": "https://antigravity.google/docs/models", "providers": ["agy"]},
+    "claude-sonnet-4-5": {"date": "2026-11-30", "source": "https://platform.claude.com/docs/en/about-claude/model-deprecations", "providers": ["claude"]},
+    "gpt-5.5": {"date": "2026-10-14", "source": "https://learn.chatgpt.com/docs/models", "providers": ["codex"]}
   },
   "profiles": {
     "lean": {
