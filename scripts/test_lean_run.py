@@ -170,6 +170,64 @@ class DelegacionTest(unittest.TestCase):
     def test_no_provider_blocks(self):
         self.assertEqual(pf(args(), which=lambda p: None)["status"], "BLOCKED")
 
+    def test_retired_model_skipped_with_recorded_fallback(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["retired_models"] = {"claude-sonnet-5-5": {"date": "2000-01-01", "source": "prueba"}}
+        r = pf(args(provider="claude"), cfg=cfg)
+        self.assertEqual((r["provider"], r["fallback_used"], r["status"]), ("codex", True, "READY"))
+        self.assertIn("claude", r["retired_skipped"])
+        cfg["retired_models"]["gpt-6.1-sol"] = {"date": "2000-01-01"}
+        self.assertEqual(pf(args(), cfg=cfg)["status"], "BLOCKED")  # sin proveedor vigente: bloquea
+        ret = {"retired_models": {"gemini-4-argon": {"date": "2000-01-01"}}}
+        self.assertTrue(lean.retired_reason("gemini-4-argon-high", ret))  # variante con sufijo de esfuerzo
+        self.assertIsNone(lean.retired_reason("gemini-4-neon-high", ret))
+        self.assertIsNone(lean.retired_reason("gemini-4-argon", {"retired_models": {"gemini-4-argon": {"date": "2999-01-01"}}}))
+
+    def test_retired_matching_dates_and_provider_scope(self):
+        ret = {"retired_models": {"gpt-5.5": {"date": "2026-10-14"}, "claude-sonnet-4-5": {"date": "2026-11-30"},
+                                  "claude-opus-4-6": {"date": "2026-11-30", "providers": ["agy"]}}}
+        hoy = "2026-11-30"
+        self.assertIsNone(lean.retired_reason("gpt-5.5x", ret, hoy))            # otro modelo
+        self.assertIsNone(lean.retired_reason("gpt-5.5-preview", ret, hoy))     # sufijo que no es esfuerzo ni fecha
+        self.assertTrue(lean.retired_reason("claude-sonnet-4-5-20250929", ret, hoy))  # snapshot con fecha
+        self.assertIsNone(lean.retired_reason("claude-sonnet-4-5", ret, "2026-11-29"))  # aun vigente
+        self.assertTrue(lean.retired_reason("claude-opus-4-6", ret, hoy, provider="agy"))
+        self.assertIsNone(lean.retired_reason("claude-opus-4-6", ret, hoy, provider="claude"))  # solo retirado en AGY
+        for mala in ({"date": "2026-2-01"}, {"date": None}, {}):  # fecha invalida o ausente: falla cerrado
+            self.assertIn("sin fecha valida", lean.retired_reason("x-1", {"retired_models": {"x-1": mala}}, hoy))
+
+    def test_auto_selection_marks_fallback_when_first_provider_retired(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["retired_models"] = {"claude-sonnet-5-5": {"date": "2000-01-01"}}
+        r = pf(args(), cfg=cfg)  # sin --provider: seleccion automatica
+        self.assertEqual((r["provider"], r["fallback_used"]), ("codex", True))
+        self.assertEqual(r["retired_catalog"], "PRESENTE")
+
+    def test_agy_effort_without_model_variant_is_skipped(self):
+        cfg = copy.deepcopy(CFG)
+        cfg.setdefault("retired_models", {"x-retirado": {"date": "2000-01-01"}})
+        r = pf(args(profile="advanced", provider="agy", effort="max", reason="prueba", accept_agy_limits=True), cfg=cfg)
+        self.assertNotEqual(r["provider"], "agy")
+        self.assertIn("sin variante", r["retired_skipped"]["agy"])
+
+    def test_missing_retired_catalog_blocks_agy_even_when_accepted(self):
+        cfg = copy.deepcopy(CFG)
+        cfg.pop("retired_models", None)
+        r = pf(args(profile="standard", provider="agy", accept_agy_limits=True), cfg=cfg)
+        self.assertTrue(r["retired_catalog"].startswith("AUSENTE"))
+        self.assertNotEqual(r["provider"], "agy")
+        self.assertIn("falta retired_models", r["retired_skipped"]["agy"])
+        self.assertEqual(pf(args(), cfg=cfg)["provider"], "claude")  # claude y codex no cambian
+
+    def test_profile_models_are_not_retired(self):
+        stale = {f"{p}/{e}": m for p, t in CFG["models"].items() for e, m in t.items()
+                 if lean.retired_reason(m, CFG, provider=p)}
+        self.assertEqual(stale, {}, "profiles.json mapea modelos retirados")
+
+    def test_opus_high_remains_orchestrator_model(self):
+        self.assertEqual(lean.model_for("claude", "high", CFG), "claude-opus-5-5")
+        self.assertIsNone(lean.retired_reason("claude-opus-5-5", CFG))
+
     def test_cycle_and_depth_prevented(self):
         r = pf(args(provider="claude"), env={lean.CHAIN_ENV: "claude"})
         self.assertTrue(any("ciclo" in b for b in r["blocks"]))
@@ -526,6 +584,20 @@ AGY_ERROR = json.dumps({"conversation_id": "", "status": "ERROR", "response": ""
 class AntigravityTest(unittest.TestCase):
     """Correcciones Antigravity (sondas reales agy 1.4.12, 2026-11-28)."""
 
+    def setUp(self):
+        # Estas pruebas cubren la mecanica de agy con el catalogo de retirados presente (estado tras aplicar el
+        # parche de profiles.json); la ausencia del catalogo la cubre test_missing_retired_catalog_blocks_agy...
+        self._had_catalog = "retired_models" in CFG
+        if not self._had_catalog:
+            CFG["retired_models"] = {"modelo-de-prueba-retirado": {"date": "2000-01-01"}}
+        self._orig_load = lean.load_config
+        lean.load_config = lambda *a, **k: copy.deepcopy(CFG)
+
+    def tearDown(self):
+        lean.load_config = self._orig_load
+        if not self._had_catalog:
+            CFG.pop("retired_models", None)
+
     def _main(self, d, fake_run, *extra):
         task = Path(d) / "t.txt"
         task.write_text("Redacta un caption", encoding="utf-8")
@@ -556,6 +628,8 @@ class AntigravityTest(unittest.TestCase):
         r2 = pf(args(profile="standard"), which=only_agy)
         self.assertIsNone(r2["provider"])
         self.assertFalse(r2["providers_available"]["agy"])
+        self.assertTrue(r2["providers_installed"]["agy"])  # instalado, pero el gate lo mantiene bloqueado
+        self.assertIn("BLOQUEADO", r2["agy_gate"])
 
     def test_leading_slash_neutralized(self):
         from unittest.mock import patch

@@ -49,6 +49,22 @@ class OrcaRoutingSmokeTest(unittest.TestCase):
             self.assertEqual(dispatcher.main(), 2)
             self.assertIn("Modo solo plan", stderr.getvalue())
 
+    def test_antigravity_worker_never_launched_without_acceptance(self):
+        stream = dispatcher.classify_message("Investigacion de mercado de empleo", projects={})[0]
+        self.assertEqual(stream["orca_worker_agent"], "antigravity")
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch.object(dispatcher, "ORCHESTRATION_PATH", Path(tmp) / "orchestration.json"), \
+             patch.object(dispatcher, "load_orchestration_state", return_value={"orca": {}}), \
+             patch.object(dispatcher, "ensure_orca_run", return_value=("run-1", None)), \
+             patch.object(dispatcher, "run_orca", return_value={"ok": False}), \
+             patch.object(dispatcher, "launch_worker", return_value={"ok": False}) as launch:
+            info = dispatcher.dispatch_to_orca("x", [dict(stream)], launch_workers=True, watch_seconds=0)
+            launch.assert_not_called()
+            self.assertIn("accept-agy-limits", info["dispatched_tasks"][0]["blocked"])
+            dispatcher.dispatch_to_orca("x", [dict(stream)], launch_workers=True, watch_seconds=0,
+                                        accept_agy_limits=True)
+            launch.assert_called_once()  # con aceptacion expresa, la puerta deja pasar
+
     def test_fallback_when_preferred_is_rate_limited(self):
         stream = {"preferred_ai": "codex", "orca_worker_agent": "codex"}
         blocked = {"codex": {"exhausted_until": "2099-01-01T00:00:00Z", "reason": "fixture"}}

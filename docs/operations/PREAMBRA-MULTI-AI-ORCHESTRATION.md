@@ -11,7 +11,7 @@ Ningún rol está «encendido» solo por figurar en Markdown. ChatGPT en una con
 - ChatGPT: discovery, diagnóstico, dirección empresarial y revisión ejecutiva. No asignar un modelo de ChatGPT al ejecutor Orca como si fuera una CLI sin prueba.
 - Claude Code: director operativo de iniciativas multifase, marca, copy, interfaz y revisión de estrategia.
 - Codex: arquitectura, código, integraciones, unit economics y QA reproducible.
-- Antigravity: producción web inmersiva, 3D, navegador, motion y auditoría visual, o como alternativa cuando tenga las capacidades requeridas.
+- Antigravity: candidato preferente, según capacidades verificadas, para investigación de mercado, inteligencia competitiva, redes sociales, tendencias, referencias creativas, investigación audiovisual, navegación web, análisis visual, producción web inmersiva, 3D, motion y auditoría visual. Ejecutarlo localmente exige autorización explícita del fundador (`--accept-agy-limits`): el orquestador la pide en lugar de asumir la tarea.
 - Orca: **transporte y coordinación** de terminales/worktrees/Run/Task, no motor de razonamiento ni «cuarta IA». Usar el Orca instalado solo cuando `orca status --json` responda y la versión/adaptador hayan sido verificados.
 - QA: agente distinto o pase separado cuando el riesgo importe; un único escritor por archivo y por etapa; no ejecutar tareas dependientes como si fueran paralelas.
 - Cerrar siempre con evidencia (artefacto, log/test, commit, dueño, estado, siguiente paso). Si no se ejecutó, escribir `NOT_RUN`.
@@ -22,6 +22,7 @@ Ningún rol está «encendido» solo por figurar en Markdown. ChatGPT en una con
 | Resumen, limpieza, listados, ajustes cortos | IA actual | low | No pasa un criterio de aceptación |
 | Brief comercial y copy de PREAMBRA | Claude Code o ChatGPT | medium | Hay conflicto de posicionamiento, múltiples audiencias o requisitos rigurosos |
 | Arquitectura backend, seguridad, cálculo de márgenes | Codex | high | Riesgo económico/seguridad material: xhigh y QA independiente |
+| Investigación de mercado, competencia, redes, tendencias, referencias y análisis visual | Antigravity (con autorización) → Claude | medium | Fuentes contradictorias o decisión de inversión: high y QA independiente |
 | Experiencia visual/3D, navegador y GSAP | Antigravity | medium/high | Scene complexity y pruebas visuales exigen más, con presupuesto |
 | Plan de varias dependencias, auditoría interfuncional | Claude Code coordina; Codex/Antigravity ejecutan dominios propios | medium para router, high para tareas complejas | Evidencia de error/impacto o complejidad medible |
 

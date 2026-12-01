@@ -103,17 +103,23 @@
     },
     {
       "id": "antigravity",
-      "role": "visual_immersive_web_browser_qa",
+      "role": "research_web_multimodal_visual_3d_competitive_generalist",
       "readiness_score": 6,
       "observed_runtime": "HISTORICAL_ONLY",
       "model_candidates": [
-        "Gemini 3.8 Flash",
+        "Gemini 4 Neon (default)",
         "Gemini 4 Hydrogen",
-        "Gemini 4 Argon",
         "Gemini 4 Carbon",
-        "Orchestrator Argon/Carbon fixed effort if enabled",
+        "Orchestrator Neon/Carbon fixed effort if enabled",
         "Claude 5.5 partner models only if enabled"
       ],
+      "retired_2026_11_30": [
+        "Gemini 3.8 Flash",
+        "Gemini 4 Argon",
+        "GPT-OSS-120b",
+        "Claude Sonnet/Opus 4.6"
+      ],
+      "account_models_listed_2026_11_30": "agy models: Neon/Carbon/Argon/Hydrogen, Orchestrator, 3.8 Flash, Claude Opus/Sonnet 5.5, GPT-OSS 120B (listado, no invocacion)",
       "effort_policy": [
         "low",
         "medium",

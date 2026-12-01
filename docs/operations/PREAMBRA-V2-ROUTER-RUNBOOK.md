@@ -68,7 +68,7 @@ El router por defecto es heurístico (sin consumo de LLM). Usar --router model �
 1. `git fetch` y trabajar en un worktree propio desde `origin/main`; no editar el checkout canónico si tiene cambios ajenos.
 2. `npm run resume` y `gh pr list`: el estado vivo lo da GitHub, no el checkpoint.
 3. Clasificar el encargo: `python scripts/orca-dispatch.py --json --entrypoint claude "<encargo>"` (heurístico, sin coste). Modo A: hacerlo en la sesión. B: constructor + revisor distinto. C/D: plan hasta que Orca esté certificado.
-4. Delegar en subagentes de `.claude/agents/` (descubrimiento e invocación comprobados el 2026-11-22). Codex por terminal: `codex exec -s read-only --skip-git-repo-check -C <worktree> -m <modelo> -c model_reasoning_effort=<nivel> -`. Antigravity: `agy -p "..." --mode accept-edits` solo para 3D/visual.
+4. Delegar en subagentes de `.claude/agents/` (descubrimiento e invocación comprobados el 2026-11-22). Codex por terminal: `codex exec -s read-only --skip-git-repo-check -C <worktree> -m <modelo> -c model_reasoning_effort=<nivel> -`. Antigravity: para `research-intelligence` o 3D/visual, solo mediante `python scripts/lean_run.py --provider agy --accept-agy-limits ...` (modo plan; el lanzador bloquea `--allow-write` para agy) y con autorización explícita del fundador para esa tarea.
 5. Cerrar con `npm run check`, revisión independiente y PR; nunca push a `main`.
 
 **Autoridad de continuidad.** Estado vivo: GitHub (PR, CI, ramas) y, durante una ejecución, la Run de Orca con sus IDs reales. Histórico: `continuity/checkpoint.json` (instantánea fechada) y `team/chat/` (registro de reparto y cierres). `.altiora/orchestration.json` es registro local, no prueba de runtime: su `VERIFIED_READY` de 2026-11-01 no vale como estado actual.

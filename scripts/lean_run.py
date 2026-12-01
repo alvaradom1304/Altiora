@@ -23,6 +23,7 @@ import argparse
 import re
 import tempfile
 import csv
+import datetime
 import fnmatch
 import hashlib
 import json
@@ -197,6 +198,34 @@ def model_for(provider: str, effort: str, cfg: dict) -> str:
         return "determinista"
     table = cfg["models"][provider]
     return table.get(effort) or table["medium"]
+
+
+RETIRED_SUFFIX = re.compile(r"-(low|medium|high|xhigh|max|\d{8})$")  # variante de esfuerzo o fecha de snapshot
+
+
+def retired_reason(model: str | None, cfg: dict, today: str | None = None, provider: str | None = None) -> str | None:
+    """Motivo si el modelo planeado esta retirado segun profiles.json.
+
+    Coincide el id exacto o el id + sufijo de esfuerzo/fecha. Una entrada con 'providers' solo aplica a esos
+    proveedores (p. ej. una retirada de Antigravity no bloquea el mismo modelo en la API de Anthropic).
+    Fecha ausente o invalida: falla cerrado (se trata como retirado)."""
+    if not model:
+        return None
+    hoy = datetime.date.fromisoformat(today) if today else datetime.date.today()
+    for rid, meta in cfg.get("retired_models", {}).items():
+        if not isinstance(meta, dict):
+            continue
+        if not (model == rid or (model.startswith(rid + "-") and RETIRED_SUFFIX.fullmatch(model[len(rid):]))):
+            continue
+        if provider and meta.get("providers") and provider not in meta["providers"]:
+            continue
+        try:
+            fecha = datetime.date.fromisoformat(str(meta.get("date")))
+        except ValueError:
+            return f"{model}: entrada de retirada sin fecha valida ({meta.get('date')!r}); se bloquea por seguridad"
+        if fecha <= hoy:
+            return f"{model} retirado desde {fecha.isoformat()} ({meta.get('source', 'sin fuente')})"
+    return None
 
 
 def build_command(provider: str, prof: dict, cfg: dict, cwd: str, add_dirs: list[str], mcp_configs: list[str],
@@ -453,6 +482,7 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         blocks.append("--allow-exec no se combina con tareas de riesgo critical: los scripts escapan a las reglas por herramienta")
     known = cfg.get("known_providers", ["claude", "codex", "agy"])
     available = {p: bool(which(p)) for p in known}
+    installed = dict(available)  # diagnostico: instalado != habilitado (agy queda en False sin aceptacion)
     if a.det_cmd:
         order = ["det"]
         available["det"] = True
@@ -462,6 +492,19 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         available["agy"] = False  # ni como respaldo: ver AGY_LIMITS
         if a.provider == "agy":
             blocks.append(AGY_LIMITS)
+    retired = {}  # modelo retirado = proveedor no disponible: respaldo explicito y registrado, nunca silencioso
+    for p in order:
+        if p == "det" or not available.get(p):
+            continue
+        if p == "agy" and not cfg.get("retired_models"):
+            # Sin catalogo no se puede descartar un modelo de agy retirado: falla cerrado solo para agy.
+            available[p], retired[p] = False, "agy bloqueado: falta retired_models en profiles.json"
+        elif p == "agy" and prof["effort"] not in cfg["models"].get("agy", {}):
+            # agy combina --model con --effort (sonda 2026-11-28: gemini-3.8-flash + low -> gemini-3.8-flash-low);
+            # sin variante para ese esfuerzo el id resultante no existe: no se degrada en silencio.
+            available[p], retired[p] = False, f"agy sin variante de modelo para el esfuerzo {prof['effort']}"
+        elif why := retired_reason(model_for(p, prof["effort"], cfg), cfg, provider=p):
+            available[p], retired[p] = False, why
     chosen = next((p for p in order if available.get(p)), None)
     cmd: list[str] = []
     if chosen is None:
@@ -484,7 +527,13 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
     return {
         "status": "BLOCKED" if blocks else "READY", "blocks": blocks, **proj, "task_id": a.task_id,
         "profile": prof["name"], "provider_order": order, "providers_available": available,
-        "provider": chosen, "fallback_used": bool(a.provider and chosen and chosen != a.provider),
+        "providers_installed": installed,
+        "agy_gate": "ACEPTADO (--accept-agy-limits)" if getattr(a, "accept_agy_limits", False)
+                    else "BLOQUEADO: requiere autorizacion explicita del fundador (--accept-agy-limits)",
+        "retired_skipped": retired,
+        "provider": chosen, "fallback_used": bool(chosen and ((a.provider and chosen != a.provider)
+                                                          or (retired and chosen != order[0]))),
+        "retired_catalog": "PRESENTE" if cfg.get("retired_models") else "AUSENTE (no se excluyen modelos retirados)",
         "model_planned": model_for(chosen, prof["effort"], cfg) if chosen else None,
         "model_effective": "NO_OBSERVADO (se lee del evento init al ejecutar)",
         "effort": prof["effort"], "tools_allowed": cmd[cmd.index("--allowedTools") + 1] if "--allowedTools" in cmd else None,

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "project": "Altiora Visual Studio",
   "repository": "alvaradom1304/Altiora",
-  "snapshot_date": "2026-11-28",
+  "snapshot_date": "2026-11-30",
   "snapshot_kind": "repo_checkpoint_not_live_github_api",
   "description": "Estado reproducible para reanudar entre sesiones e IAs. No significa ejecución persistente ni conexión automática con software.",
   "completed_milestones": [
@@ -409,7 +409,11 @@
     "Context First + BSCG (PR #75, fusionado 8d0601a, 2026-11-03): control de cobertura del negocio, verificador docs/altiora-business/entrega/scripts/bscg.py con 17 pruebas en npm run check. El Tilichero: BSCG HOLD para decidir qué categoría impulsar (categorías declaradas por el fundador: gaming, tecnología, bebés, anime; ninguna con datos comerciales). G1 sigue en HOLD hasta entrevistar al responsable. Registro: docs/operations/REGISTRO-GRIETAS.md (G-13 cerrada, G-10 parcial).",
     "PRE-ORCH-002 (PR #94, 2026-11-17): PASS en CI Windows/Ubuntu solo del enrutador V2 plan-only. Orca de escritorio y handoffs vivos entre Claude/Codex/Antigravity siguen NO_VERIFIED. PRE-ORCH-003 requiere prueba autorizada en PC con worker de solo lectura.",
     "PRE-ORCH-003 (2026-11-17, pendiente de aprobación): Orca ejecutó un worker Claude real de solo lectura y una revisión independiente de Antigravity en run_534259da3356; no certifica paralelismo (Etapa D), cuota/timeout ni operación con clientes.",
-    "LEAN V3.4 (PR #104, 2026-11-26): revision independiente y dos regresiones sinteticas verificadas; archivo protegido ilegible bloquea y facturacion sin evidencia queda NO_OBSERVADO. Orca 1.4.261 runtime ready observado localmente; no certifica handoff. Desktop, cuota y delegacion local multi-IA siguen sin verificar en esta entrega. El orquestador aprobado es Opus 5.5 High; LEAN por defecto corresponde a workers, no cambia esa preferencia. Consultar PR/CI vigentes y PREAMBRA-LEAN-V3.md antes de operar."
+    "LEAN V3.4 (PR #104, 2026-11-26): revision independiente y dos regresiones sinteticas verificadas; archivo protegido ilegible bloquea y facturacion sin evidencia queda NO_OBSERVADO. Orca 1.4.261 runtime ready observado localmente; no certifica handoff. Desktop, cuota y delegacion local multi-IA siguen sin verificar en esta entrega. El orquestador aprobado es Opus 5.5 High; LEAN por defecto corresponde a workers, no cambia esa preferencia. Consultar PR/CI vigentes y PREAMBRA-LEAN-V3.md antes de operar.",
+    "profiles.json (protegido, edición humana) mapea agy a gemini-3.8-flash y gemini-4-argon, retirados el 2026-11-30: AGY en HOLD hasta aplicar docs/operations/profiles-patch-2026-11-30.diff. Sin ese parche, lean_run bloquea agy (retired_catalog=AUSENTE, falla cerrado aunque se pase --accept-agy-limits); claude y codex no cambian. Un esfuerzo sin variante de modelo en agy (p. ej. max) también se omite con motivo registrado.",
+    "PREAMBRA OS 2026-11-30 (rama claude/orquestador-1c3913, sin fusionar ni publicar): Antigravity candidato no exclusivo con dominio research-intelligence, catálogo de modelos actualizado y exclusión de modelos retirados en lean_run. Pruebas locales verdes; revisión Codex REV-ROUTER-001 APROBADO CON CAMBIOS, corregido. Sustituir por capacidad con URL del PR al publicarlo.",
+    "Hook PreToolUse .altiora/system/scripts/guard.py (onFailure=block) agotó su tiempo repetidamente el 2026-11-29/30 con llamadas en paralelo de Claude Code: bloquea la acción (falla cerrado) pero interrumpe el trabajo. Mitigación: llamadas secuenciales. Pendiente diagnosticar la latencia del guard; no desactivarlo.",
+    "GPT-6.2 Sol/Astra: candidato a PILOTO para Codex (documentación oficial lo recomienda; la cuenta lo lista el 2026-11-30); el perfil LEAN sigue en gpt-6.1-sol hasta medir resultados comparables. Code Mode permanece en HOLD."
   ],
   "recovery_instruction": "Leer checkpoint, consultar el commit/PR más reciente y los checks, reclamar tarea, ejecutar y escribir evidencia antes de terminar. No pedir al usuario que repita el briefing salvo necesidad material."
 }
