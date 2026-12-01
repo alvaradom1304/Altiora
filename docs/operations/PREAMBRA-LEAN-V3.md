@@ -215,6 +215,8 @@ Fuente: CSV y JSONL del lanzador en `%USERPROFILE%/preambra-recovery/20261127/le
 
 **Límites:** `max_task_tokens` es un control previo y no corta una ejecución en curso. Evaluación 2026-11-27 sobre JSONL reales: Codex `--json` solo emite `usage` en el `turn.completed` final (INV-CDX-01, EXC-CDX-01 y REV-CDX-52dfc35: 1 evento por ejecución), así que no hay soporte efectivo para un corte por tokens; matar el proceso perdería la respuesta sin ahorrar lo ya gastado. Solo el respaldo `claude` emite `usage` intermedio. La prevención es el modo lean (menos comandos, contexto acotado). Además, el detector léxico bloquea extractos en línea con vocabulario comercial y `--context-file` no aplica al respaldo `claude`.
 
+**Ejecución única (2026-12-01):** `--no-retry` hace un solo intento por proveedor, sin reintentos automáticos aunque el fallo no consuma tokens. `--no-fallback` usa solo el primer proveedor del orden: si no está disponible, el preflight bloquea; si falla, no se pasa a otro. Se pueden combinar. Sin estas opciones, el comportamiento es el habitual. Los motivos quedan en `blocks` (preflight) y en la columna `motivo` del CSV. No sustituyen `--accept-agy-limits` ni `--approved-risk`.
+
 ## Antigravity — correcciones operativas (2026-11-28)
 
 Fuente: sondas reales con agy 1.4.12 (gemini-3.8-flash, esfuerzo low) en carpetas temporales, y `scripts/test_lean_run.py`. Las sondas no se repiten: las regresiones las cubren las pruebas deterministas.

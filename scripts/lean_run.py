@@ -506,9 +506,15 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         elif why := retired_reason(model_for(p, prof["effort"], cfg), cfg, provider=p):
             available[p], retired[p] = False, why
     chosen = next((p for p in order if available.get(p)), None)
+    if getattr(a, "no_fallback", False) and order and chosen != order[0]:
+        # --no-fallback: el proveedor efectivo debe ser el primero del orden; si no esta disponible se bloquea.
+        motivo = retired.get(order[0]) or ("no instalado o desactivado" if not available.get(order[0]) else "")
+        blocks.append(f"--no-fallback: {order[0]} no disponible ({motivo}); no se cambia de proveedor")
+        chosen = None
     cmd: list[str] = []
     if chosen is None:
-        blocks.append(f"ningun proveedor disponible en {order}")
+        if not getattr(a, "no_fallback", False):
+            blocks.append(f"ningun proveedor disponible en {order}")
     else:
         cmd = build_command(chosen, prof, cfg, a.cwd, a.add_dir, a.mcp_config, a.allow_write, a.allow_exec,
                             getattr(a, "interactive", False), a.det_cmd)
@@ -534,6 +540,7 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         "provider": chosen, "fallback_used": bool(chosen and ((a.provider and chosen != a.provider)
                                                           or (retired and chosen != order[0]))),
         "retired_catalog": "PRESENTE" if cfg.get("retired_models") else "AUSENTE (no se excluyen modelos retirados)",
+        "no_retry": bool(getattr(a, "no_retry", False)), "no_fallback": bool(getattr(a, "no_fallback", False)),
         "model_planned": model_for(chosen, prof["effort"], cfg) if chosen else None,
         "model_effective": "NO_OBSERVADO (se lee del evento init al ejecutar)",
         "effort": prof["effort"], "tools_allowed": cmd[cmd.index("--allowedTools") + 1] if "--allowedTools" in cmd else None,
@@ -677,6 +684,10 @@ def parser(cfg: dict) -> argparse.ArgumentParser:
     ap.add_argument("--verify-cmd", help="Comprobacion determinista posterior; su exit code fija 'calidad'.")
     ap.add_argument("--accept-script-risk", action="store_true",
                     help="Acepta que los scripts autorizados corren sin sandbox (solo entorno limpio e integridad posterior).")
+    ap.add_argument("--no-retry", action="store_true",
+                    help="Un solo intento por proveedor: sin reintentos automaticos (ni siquiera los fallos sin consumo).")
+    ap.add_argument("--no-fallback", action="store_true",
+                    help="Solo el primer proveedor del orden: si no esta disponible o falla, no se pasa a otro.")
     ap.add_argument("--accept-agy-limits", action="store_true",
                     help="Acepta usar Antigravity sabiendo que su terminal y sus MCP globales no se pueden restringir.")
     ap.add_argument("--accept-interactive-limits", action="store_true",
@@ -736,7 +747,10 @@ def main(argv: list[str] | None = None) -> int:
     prof, _ = resolve_profile(a.profile, a.effort, a.reason, cfg)
     root = Path(report["project_root"]) if report["project_root"] else None
     rc, attempt = 1, 0
-    for provider in [p for p in report["provider_order"] if report["providers_available"].get(p)]:
+    candidates = [p for p in report["provider_order"] if report["providers_available"].get(p)]
+    if a.no_fallback:  # solo el proveedor elegido en el preflight; nunca un respaldo
+        candidates = [report["provider"]] if report["provider"] else []
+    for provider in candidates:
         if a.allow_write and provider in ("codex", "agy"):
             continue  # tampoco como respaldo
         run_cwd, run_task = a.cwd, task
@@ -752,7 +766,7 @@ def main(argv: list[str] | None = None) -> int:
         # Code Mode es experimental y solo para la sesion interactiva del piloto: un trabajador delegado no lo hereda
         # aunque el shell lo tenga activo ("0" lo mantiene apagado, docs oficiales).
         env = {**os.environ, CHAIN_ENV: ",".join(chain + [provider]), CODE_MODE_ENV: "0"}
-        tries = cfg["limits"]["max_retries"] + 1
+        tries = 1 if a.no_retry else cfg["limits"]["max_retries"] + 1
         for n in range(tries):
             again = check_limits(a, prof, cfg, chain, provider, read_log(Path(a.log)))
             if again:  # presupuesto, coordinacion y duplicados se revalidan antes de cada intento y respaldo
@@ -797,7 +811,9 @@ def main(argv: list[str] | None = None) -> int:
                    "modelo": stats["modelo_efectivo"] if stats["modelo_efectivo"] != "NO_OBSERVADO" else model_for(provider, prof["effort"], cfg) + " (planeado)",
                    "esfuerzo": prof["effort"], "estado": estado, "coordinacion": len(chain) + 1, "calidad": calidad, **stats,
                    "motivo": "" if ok else (("transitorio_sin_consumo" if not stats["total"] else "fallo_con_consumo")
-                                            + ": " + (stats["resultado"] or proc.stderr.strip()[:120] or "sin salida"))}
+                                            + ": " + (stats["resultado"] or proc.stderr.strip()[:120] or "sin salida")
+                                            + ("; sin reintento (--no-retry)" if a.no_retry else "")
+                                            + ("; sin respaldo (--no-fallback)" if a.no_fallback else ""))}
             append_log(Path(a.log), row)
             print(json.dumps({**{k: row[k] for k in ("task_id", "proveedor", "modelo", "intento", "estado", "turnos", "total",
                                                     "calidad", "resultado")}, "violaciones": violations}, ensure_ascii=False))
