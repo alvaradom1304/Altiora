@@ -667,6 +667,58 @@ class AntigravityTest(unittest.TestCase):
         self.assertTrue(rows[0]["motivo"].startswith("transitorio_sin_consumo: ERROR: failed to start"))
         self.assertEqual(rows[-1]["motivo"], "")
 
+    def _always_fail(self, calls, consume: bool):
+        def fake_run(cmd, provider, task_text, cwd, env):
+            calls.append(provider)
+            if provider == "agy" and not consume:
+                return lean.subprocess.CompletedProcess(cmd, 0, AGY_ERROR, "")
+            out = json.dumps({"type": "result", "result": "", "is_error": True, "num_turns": 1,
+                              "usage": {"input_tokens": 5, "output_tokens": 1}}) if provider != "agy" else \
+                json.dumps({"conversation_id": "c", "status": "ERROR", "response": "",
+                            "usage": {"input_tokens": 5, "output_tokens": 1}})
+            return lean.subprocess.CompletedProcess(cmd, 1, out, "")
+        return fake_run
+
+    def test_no_retry_single_attempt_then_normal_fallback(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            self._main(d, self._always_fail(calls, consume=False), "--provider", "agy", "--task-id", "TNR1", "--no-retry")
+            rows = lean.read_log(Path(d) / "l.csv")
+        self.assertEqual(calls[0], "agy")
+        self.assertEqual(calls.count("agy"), 1)           # sin reintentos aunque el fallo no consuma
+        self.assertIn("claude", calls)                     # sin --no-fallback, el respaldo habitual sigue igual
+        self.assertIn("--no-retry", rows[0]["motivo"])
+
+    def test_no_fallback_never_switches_provider(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            rc = self._main(d, self._always_fail(calls, consume=True), "--provider", "agy", "--task-id", "TNF1",
+                            "--no-fallback")
+            rows = lean.read_log(Path(d) / "l.csv")
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(set(calls), {"agy"})
+        self.assertIn("--no-fallback", rows[-1]["motivo"])
+
+    def test_no_retry_and_no_fallback_combined_is_exactly_one_call(self):
+        calls = []
+        with tempfile.TemporaryDirectory() as d:
+            rc = self._main(d, self._always_fail(calls, consume=False), "--provider", "agy", "--task-id", "TNB1",
+                            "--no-retry", "--no-fallback")
+            rows = lean.read_log(Path(d) / "l.csv")
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(calls, ["agy"])
+        self.assertEqual(len(rows), 1)
+        self.assertIn("--no-retry", rows[0]["motivo"])
+        self.assertIn("--no-fallback", rows[0]["motivo"])
+
+    def test_no_fallback_blocks_in_preflight_when_first_provider_unavailable(self):
+        r = pf(args(profile="standard", provider="agy", no_fallback=True))  # agy sin --accept-agy-limits
+        self.assertEqual(r["status"], "BLOCKED")
+        self.assertIsNone(r["provider"])
+        self.assertTrue(any(b.startswith("--no-fallback: agy no disponible") for b in r["blocks"]))
+        r2 = pf(args(profile="standard", provider="agy", no_fallback=True, accept_agy_limits=True))
+        self.assertEqual((r2["status"], r2["provider"], r2["no_fallback"]), ("READY", "agy", True))
+
     def test_failure_with_consumption_not_retried(self):
         calls = []
 
