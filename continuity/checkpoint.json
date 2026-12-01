@@ -217,6 +217,17 @@
         "Separacion estricta de proyectos (LCQ intacto)",
         "Siguiente mision: comercial, no infraestructura"
       ]
+    },
+    {
+      "id": "PREAMBRA-OS-MULTI-AI-2026-11-30",
+      "name": "PREAMBRA OS: Antigravity especialista transversal, modelos vigentes y exclusión de retirados",
+      "result": "MERGED",
+      "evidence": [
+        {
+          "url": "https://github.com/alvaradom1304/Altiora/pull/109",
+          "claim": "Fusionado en 9157968 (head fc8b3eb, CI 4/4). Dominio research-intelligence; AGY competitivo por capacidad, no exclusivo. lean_run excluye modelos retirados (fecha validada, sufijo, alcance por proveedor) y bloquea AGY sin catálogo o sin variante de esfuerzo; orca-dispatch no lanza AGY sin --accept-agy-limits. profiles.json aplicado por el fundador: AGY gemini-4-hydrogen (low/medium) y gemini-4-neon (high/xhigh). Revisión Codex REV-ROUTER-001 APROBADO CON CAMBIOS, P1 y 5 P2 resueltos. npm run check local OK. Preflight sin consumo: AGY sin autorización BLOCKED, autorizado READY; Currenda hereda vía currenda.cmd; LCQ detectado por remote."
+        }
+      ]
     }
   ],
   "current_milestone": {
@@ -410,10 +421,10 @@
     "PRE-ORCH-002 (PR #94, 2026-11-17): PASS en CI Windows/Ubuntu solo del enrutador V2 plan-only. Orca de escritorio y handoffs vivos entre Claude/Codex/Antigravity siguen NO_VERIFIED. PRE-ORCH-003 requiere prueba autorizada en PC con worker de solo lectura.",
     "PRE-ORCH-003 (2026-11-17, pendiente de aprobación): Orca ejecutó un worker Claude real de solo lectura y una revisión independiente de Antigravity en run_534259da3356; no certifica paralelismo (Etapa D), cuota/timeout ni operación con clientes.",
     "LEAN V3.4 (PR #104, 2026-11-26): revision independiente y dos regresiones sinteticas verificadas; archivo protegido ilegible bloquea y facturacion sin evidencia queda NO_OBSERVADO. Orca 1.4.261 runtime ready observado localmente; no certifica handoff. Desktop, cuota y delegacion local multi-IA siguen sin verificar en esta entrega. El orquestador aprobado es Opus 5.5 High; LEAN por defecto corresponde a workers, no cambia esa preferencia. Consultar PR/CI vigentes y PREAMBRA-LEAN-V3.md antes de operar.",
-    "profiles.json (protegido, edición humana) mapea agy a gemini-3.8-flash y gemini-4-argon, retirados el 2026-11-30: AGY en HOLD hasta aplicar docs/operations/profiles-patch-2026-11-30.diff. Sin ese parche, lean_run bloquea agy (retired_catalog=AUSENTE, falla cerrado aunque se pase --accept-agy-limits); claude y codex no cambian. Un esfuerzo sin variante de modelo en agy (p. ej. max) también se omite con motivo registrado.",
-    "PREAMBRA OS 2026-11-30 (rama claude/orquestador-1c3913, sin fusionar ni publicar): Antigravity candidato no exclusivo con dominio research-intelligence, catálogo de modelos actualizado y exclusión de modelos retirados en lean_run. Pruebas locales verdes; revisión Codex REV-ROUTER-001 APROBADO CON CAMBIOS, corregido. Sustituir por capacidad con URL del PR al publicarlo.",
     "Hook PreToolUse .altiora/system/scripts/guard.py (onFailure=block) agotó su tiempo repetidamente el 2026-11-29/30 con llamadas en paralelo de Claude Code: bloquea la acción (falla cerrado) pero interrumpe el trabajo. Mitigación: llamadas secuenciales. Pendiente diagnosticar la latencia del guard; no desactivarlo.",
-    "GPT-6.2 Sol/Astra: candidato a PILOTO para Codex (documentación oficial lo recomienda; la cuenta lo lista el 2026-11-30); el perfil LEAN sigue en gpt-6.1-sol hasta medir resultados comparables. Code Mode permanece en HOLD."
+    "GPT-6.2 Sol/Astra: candidato a PILOTO para Codex (documentación oficial lo recomienda; la cuenta lo lista el 2026-11-30); el perfil LEAN sigue en gpt-6.1-sol hasta medir resultados comparables. Code Mode permanece en HOLD.",
+    "AGY instalado, configurado y autorizable con gemini-4-hydrogen/neon, pero NO ejecutado ni verificado con esos modelos (ninguna tarea real tras el 2026-11-30). La primera tarea autorizada debe registrar modelo efectivo, tokens y calidad en el CSV de lean_run.",
+    "Proyectos vinculados al 2026-11-30: Currenda (carpeta, currenda.cmd) y La Central del Queso (remote) verificados con preflight; El Tilichero CR tiene carpeta pero no está registrado en profiles.json (bloqueado); Moto Soluciones CR y CFD Cargo CR sin carpeta local encontrada (búsqueda en C:/Users/Usuario, profundidad 3). Registrar un proyecto exige editar profiles.json (humano)."
   ],
   "recovery_instruction": "Leer checkpoint, consultar el commit/PR más reciente y los checks, reclamar tarea, ejecutar y escribir evidencia antes de terminar. No pedir al usuario que repita el briefing salvo necesidad material."
 }
