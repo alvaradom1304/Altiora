@@ -21,3 +21,17 @@
 6. Abrir PR documentando hallazgos, dependencias, pruebas, riesgos aceptados y plan de retirada.
 
 **Nunca instalar automáticamente por su popularidad.**
+
+## Registro de decisiones por versión (2026-12-07)
+
+Cada decisión vale solo para la versión indicada. **No modifica el gate general:** una versión nueva vuelve a pasar el procedimiento completo.
+
+| Skill (repositorio @ commit) | SkillSpector | Decisión | Condiciones y evidencia |
+|---|---|---|---|
+| `shot-director` (AustinZ21/cinematic-skills @ `0e5b3fe575740cd022d9ffdec7b7568684c885a5`, MIT) | 6/100 CAUTION, probable falso positivo según la revisión | **Excepción autorizada por el fundador, solo para esta versión.** Instalada a mano en `~/.claude/skills/shot-director`; no se reinstala | Solo Markdown (12 archivos), sin scripts ni hooks; LICENSE, NOTICE.md y SOURCE.md presentes, verificado el 07-12-2026. Disponible en la sesión. Evaluada sobre un guion activo: mejora la precisión de las instrucciones de cámara y la revisión; complementa a `cinematic-direction` y `storyboarding`, no las sustituye. **Utilidad comercial no demostrada** |
+| `claude-video` / watch (bradautomates/claude-video) | 100/100 DO_NOT_INSTALL | **HOLD** | Hook SessionStart, `setup.py`, lectura de `.env`, APIs externas, posible envío de video y audio a terceros, cookies del navegador. No instalar, ejecutar ni habilitar hooks, ni dar credenciales |
+| `still-to-film` | 51/100 DO_NOT_INSTALL | **HOLD** | Frontmatter YAML defectuoso, `npx` sin versión fija, dependencias pesadas, utilidad marginal frente a lo existente |
+| `rea-video` | No pasó el gate | **OBSERVAR** | Posible solapamiento con `claude-video`. No instalar ni ejecutar sin autorización específica |
+| `webapp-testing` (anthropics/skills, ya importada) | 49/100 CAUTION | **Existente, sin reinstalar** | Conservar los controles. Revisar los comandos con `shell=True` de `with_server.py` antes de cada uso |
+
+La cuarentena no se borra.

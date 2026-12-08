@@ -38,3 +38,18 @@ Próximo paso: preparar entrevistas con compradores del segmento elegido y susti
 [Ocho candidatas y guion](VALIDACION-COMERCIAL.md), [tres invitaciones sin enviar](INVITACIONES.md) y [evidencia interna del piloto](PRUEBA-PILOTO.md). Las candidatas proceden de páginas públicas de logística/carga en Costa Rica; no son oportunidades cualificadas ni validan el precio. Ya muestran vías de cotización, por lo que no se recomienda otra web por defecto. La revisión del piloto es de código: WhatsApp y la API separada no acreditan recepción ni seguimiento automatizados en ejecución.
 
 Separar 15 minutos de entrevista de una presentación comercial opcional de hasta 10 minutos, con finalidad explícita y consentimiento separado. No contactar, rellenar formularios o enviar mensajes por leer esta guía.
+
+## Identidad y prioridades vigentes (dirección estratégica, 2026-12-07)
+
+**PREAMBRA es una firma multidisciplinaria de estrategia y ejecución empresarial, no una agencia tradicional de marketing.** Lema: «No vendemos lo que hacemos. Hacemos lo que tu negocio necesita».
+
+**Capacidades en desarrollo (no son servicios validados):** estrategia; finanzas y rentabilidad; investigación de mercados; ventas y marketing; branding; operaciones y logística; innovación de productos y servicios; aplicaciones y plataformas; automatización e IA; producción audiovisual ([niveles de Creative Studio](../../creative/visual-studio/README.md)); transformación y escalamiento. Un servicio se presenta como validado solo con entregas aceptadas y cobradas.
+
+**Distribución del esfuerzo:** 80 % ejecución empresarial y 20 % mantenimiento e infraestructura.
+
+| Proyecto | Prioridad vigente |
+|---|---|
+| Currenda | Ingresos y clientes de pago; validar servicios, precios y rentabilidad; contenido y campañas medibles. Anuncios de Instagram solo con presupuesto aprobado y objetivo de conversión. Validar las condiciones legales y económicas de la asistencia en postulaciones |
+| La Central del Queso | Negocio familiar de compra y reventa. Consolidar la documentación histórica, recuperar el Business Discovery & Scaling Playbook y las 33 respuestas del sondeo del 7 al 9 de agosto de 2026; priorizar inventario, finanzas, rentabilidad, fiados, proveedores, logística, experiencia del cliente y expansión B2B. Se trabaja en su propio repositorio, sin repetir descubrimientos ya hechos. **El 07-12-2026 no se encontraron ni el sondeo ni el playbook** en Notion ni en el repositorio de LCQ (`md`/`json`/`csv`): falta indicar dónde están |
+| PREAMBRA B2B | Calificar prospectos, preparar propuestas personalizadas, identificar problemas reales y conseguir el primer cliente externo de pago. No enviar comunicaciones sin autorización |
+| El Tilichero CR, Moto Soluciones CR, CFD Cargo CR y otras | Según prioridad comercial y disponibilidad real. Integrarlos en el lanzador exige registrarlos en `team/profiles/profiles.json` (edición humana) |

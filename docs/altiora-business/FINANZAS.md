@@ -112,3 +112,10 @@ result.reconciliation: summary=precio reconciliado por escenario; data=P=D+T+R+E
 assumptions: todos los parámetros numéricos ilustrativos anteriores. missing_inputs: costes reales/desglose, O, caja y calendario reales, jurisdicción/entidad, capacidad medida, cuota y alcance de soporte. validation: PASS aritmética y límites; NOT_RUN contabilidad real y revisión profesional. next_actions: sustituir supuestos por cotizaciones/horas y revisar con responsables humanos antes de comprometer una oferta.
 
 **Próximo Paso:** el fundador selecciona un alcance vendible de US$10.000 y completa D, H, obligaciones y calendario; analista recalcula; contador y abogado revisan lo que corresponda a la jurisdicción confirmada. No es necesario esperar a esas revisiones para seguir preparando una propuesta interna.
+
+## Disciplina financiera (dirección estratégica, 2026-12-07)
+
+- **Presupuesto global reportado: USD 350, suscripciones existentes incluidas.** Los presupuestos audiovisuales históricos no se suman encima: cualquier gasto nuevo sale de ese total y requiere aprobación.
+- Distinguir siempre: **costo incremental** (lo que se paga por esta entrega), **tiempo humano**, **costo de oportunidad**, **costo total de producción**, **precio comercial**, **margen de contribución** y **utilidad y flujo de caja**.
+- **US$50/h** (variable `v` de este documento) es una **referencia y un objetivo económico** para valorar la hora del fundador. No es un costo observado ni una tarifa validada: se reevalúa con horas y cobros reales.
+- Las cifras anteriores de este documento siguen siendo escenarios con supuestos.

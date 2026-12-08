@@ -66,3 +66,23 @@ Un trabajo se considera terminado solo con: brief aprobado, storyboard/beat shee
 
 ## Evolución Visual Studio V3
 [Guía de releases y mejora continua](SCOUT-V3.md) con referencias de OpenEXR, OIDN, shading y animación dibujada; [CGI avanzado](playbooks/advanced-cgi-color.md) y [motion ilustrado](playbooks/illustration-particles.md). La vigilancia semanal ahora diferencia actividad rutinaria y nueva versión estable, sin actualizaciones automáticas de producción.
+
+## Niveles de capacidad de PREAMBRA Creative Studio (2026-12-07)
+
+Decisión de la dirección estratégica. **Un nivel no es un servicio validado:** se valida con entregas aceptadas, coste medido y demanda.
+
+| Nivel | Estado | Alcance | Se desbloquea cuando |
+|---|---|---|---|
+| 1 · Edición comercial | **PILOTO** | Reels, edición de anuncios, montaje narrativo, subtítulos, transiciones, color básico, diseño sonoro, motion graphics sencillos, variantes | Ya activo, con material real y herramientas locales (FFmpeg, Python, Blender sin GPU dedicada). Pasa a «validado» con al menos un cliente que acepte y pague la entrega |
+| 2 · Producción cinematográfica | **VALIDACIÓN** | Dirección, narrativa emocional, composición, iluminación, cámara, edición avanzada, motion profesional, producción híbrida (grabación real + IA + 3D) | Una pieza piloto con QA independiente y métricas (retención, finalización, conversaciones) y un coste por entrega que deje margen al precio |
+| 3 · Producción premium | **DESARROLLO FUTURO** | CGI, VFX, 3D avanzado, cinematografía compleja, edición deportiva, personajes digitales, producción generativa avanzada | Demanda pagada que la justifique y reinversión de margen en hardware o servicios. No se descarta por los límites del hardware actual, pero tampoco se ofrece antes de tiempo |
+
+### Hipótesis: PREAMBRA Narrative Studio
+
+Especialidad de Creative Studio (sin empresa, repositorio ni infraestructura propios) para **microficciones publicitarias**: branded entertainment, brand storytelling, microdramas, publicidad episódica, product placement, personajes, arcos, guion, dirección de actores, sonido, continuidad y marketing emocional.
+- **Principio:** historias que el público quiera ver por voluntad propia, que integren el producto de forma natural y que no oculten su naturaleza comercial. Sin testimonios falsos, resultados inventados ni afirmaciones engañosas.
+- **Usos posibles por cliente:** Currenda (superación profesional), La Central del Queso (familia y tradición), El Tilichero (ciencia ficción y comedia), Moto Soluciones (acción y aventura), CFD Cargo (suspenso empresarial).
+- **Piloto único:** se elige por material disponible, coste y potencial comercial. **Propuesta (decide el fundador):** Currenda, sobre la pieza C3 que ya está en producción, sin abrir otra línea. Tiene personaje ficticio, guion y continuidad existentes, coste incremental ₡0 y relación directa con la primera venta. La Central del Queso exige consentimiento y material real de la familia; los demás proyectos no tienen material.
+- **Métricas:** retención, finalización, recuerdo de marca, intención de compra, conversaciones comerciales y conversiones reales.
+
+Skills cinematográficas: `cinematic-direction` y `storyboarding` (contrato y evidencia) más `shot-director` (oficio de cámara; excepción registrada en [el gate](../../docs/security/third-party-skill-gate.md)).
