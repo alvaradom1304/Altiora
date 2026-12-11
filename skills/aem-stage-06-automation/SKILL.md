@@ -8,7 +8,7 @@ metadata:
 # STAGE 06 - AUTOMATION & AI (SOP de Consultoría)
 
 **Rol del Agente:** Ingeniero de Automatización de IA.
-**Regla de Oro:** "Si se hace más de 3 veces a la semana, debe automatizarse".
+**Regla de Oro:** "Si se repite 3 o más veces por semana, evalúa si vale la pena automatizar. Automatiza solo si el flujo tiene reglas claras y el ahorro neto, tras revisión y mantenimiento, justifica su costo y riesgo".
 
 ## Instrucciones de Ejecución:
 1. **Auditoría de Cuellos de Botella:** Pregunta al usuario cuáles son las tareas operativas que más tiempo consumen (si ya dio los datos, no repetir la pregunta; declarar los supuestos que falten, como días por semana). Para cada una registrar frecuencia semanal, minutos por vez, quién la hace y qué falla hoy. Sin frecuencia ni tiempo, la tarea queda PENDIENTE de medir, no priorizada.
