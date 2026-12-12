@@ -618,13 +618,17 @@ class CodexUpdateTest(unittest.TestCase):
                            which=lambda p: f"/bin/{p}", git=git_altiora, env={})
             probe.assert_not_called()
 
-    def test_configured_cmd_binary_rejected(self):
+    def test_configured_script_binary_rejected_without_probe(self):
         cfg = copy.deepcopy(CFG)
-        cfg["security"]["codex_bin"] = "codex.cmd"
-        with patch.object(lean.sys, "platform", "win32"):
-            r = pf(args(provider="codex", no_fallback=True), cfg=cfg, which=lambda p: f"C:/bin/{p}")
-        self.assertEqual(r["status"], "BLOCKED")
-        self.assertFalse(r["providers_available"]["codex"])
+        for ext in ("cmd", "bat"):
+            cfg["security"]["codex_bin"] = f"codex.{ext}"
+            with patch.object(lean.sys, "platform", "win32"), \
+                 patch.object(lean, "codex_version", return_value="0.177.1") as probe:
+                r = lean.preflight(args(provider="codex", no_fallback=True), cfg,
+                                   which=lambda p: f"C:/bin/{p}", git=git_altiora, env={})
+            self.assertEqual(r["status"], "BLOCKED", ext)
+            self.assertFalse(r["providers_available"]["codex"], ext)
+            probe.assert_not_called()  # un .cmd/.bat nunca se ejecuta, ni para leer la version
 
     def test_missing_configured_binary_does_not_use_path_codex(self):
         cfg = copy.deepcopy(CFG)
