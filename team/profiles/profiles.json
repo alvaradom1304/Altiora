@@ -64,6 +64,8 @@
       "bypassPermissions",
       "--allow-dangerously-skip-permissions"
     ],
+    "codex_bin": "",
+    "codex_min_version": "0.177.0",
     "codex_sandbox": "read-only",
     "codex_sandbox_write": "workspace-write",
     "agy_mode": "plan",
@@ -90,7 +92,8 @@
     "note_hooks": "Los hooks fallan abiertos al agotar tiempo (Claude Code). Los controles obligatorios son reglas nativas (--disallowedTools / permissions.deny) y la verificacion de integridad del lanzador, no hooks.",
     "codex_windows_sandbox": "elevated",
     "note_codex": "--ignore-user-config descarta [windows] sandbox; sin el, Codex no ejecuta comandos en Windows (piloto V31-T5). El lanzador lo reinyecta con -c.",
-    "note_write": "Codex workspace-write y Agy accept-edits no pueden denegar rutas protegidas: --allow-write queda BLOQUEADO para ellos hasta decision del fundador.",
+    "note_codex_astra": "2026-12-12: gpt-6.3-astra figura en el catalogo de Codex. Con cuenta ChatGPT, codex-cli 0.167.0-alpha.3.2 (npm, PATH) lo rechaza y 0.177.1 (app de escritorio) lo ejecuta. Umbral operativo configurado: 0.177.0.",
+    "note_write": "Codex workspace-write no puede denegar rutas protegidas. Exige --allow-write, --accept-codex-write-limits y --no-fallback, sin --context-file ni archivos que coincidan con protected_names en el proyecto (salvo .git y node_modules). Se audita la integridad antes y despues. Agy sigue bloqueado para escritura.",
     "script_runners": [
       "python",
       "node"
@@ -106,9 +109,9 @@
     },
     "codex": {
       "low": "gpt-6.1-sol",
-      "medium": "gpt-6.1-sol",
-      "high": "gpt-6.1-sol",
-      "xhigh": "gpt-6.1-sol"
+      "medium": "gpt-6.3-astra",
+      "high": "gpt-6.3-astra",
+      "xhigh": "gpt-6.3-astra"
     },
     "agy": {
       "low": "gemini-4-hydrogen",

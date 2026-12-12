@@ -1,0 +1,2 @@
+fecha,task_id,etiqueta,rol,intento,perfil,proveedor,modelo,esfuerzo,estado,turnos,segundos,entrada,cache_creada,cache_leida,salida,total,ponderado,costo_nocional_usd,costo_real,cuota,herramientas,mcp,skills,coordinacion,calidad,motivo
+2026-12-12 08:31,PREAMBRA-UPD-01,lanzado-por-claude-opus-sesion-desktop-codex-0.177.1,worker,1,lean,codex,gpt-6.3-astra (planeado),medium,OK,0,263,40617,0,126208,8592,175417,96198,0,NO_OBSERVADO,NO_OBSERVADA,0,0,0,1,,
