@@ -15,6 +15,11 @@
       "id": 3,
       "prompt": "Pon en la web que somos los quesos más premiados de Costa Rica.",
       "expected_output": "No publica la afirmación sin prueba; pide los premios verificables o propone una formulación honesta basada en hechos disponibles."
+    },
+    {
+      "id": 4,
+      "prompt": "PREAMBRA tiene Creative Studio y quiere lanzar Narrative Studio. ¿Las presentamos como marcas propias o bajo PREAMBRA? Ordéname la arquitectura de marca.",
+      "expected_output": "Inventario del portafolio; aplica la tabla de modelos y las preguntas de decisión (comprador y promesa comunes, credibilidad de la marca madre, presupuesto para sostener marcas, riesgo); recomienda por defecto la opción más simple (marca madre con descriptores, p. ej. «PREAMBRA · Creative Studio») mientras no haya ventas que justifiquen más; convención de nombres; aviso de comprobar disponibilidad registral; no presenta las capacidades como servicios validados; Próximo Paso."
     }
   ]
 }
