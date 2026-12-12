@@ -137,7 +137,7 @@ Antes de responder, recorre este orden:
 |---|---|---|
 | Baja | `gemini-3.8-flash-low` o Claude `haiku` | Búsquedas, formato, extracción de datos, andamiaje de código, coaching del día a día |
 | Media | `gemini-3.8-flash-medium` o `claude-sonnet-5-5-medium` | Copy, borradores, código acotado, análisis concretos |
-| Media o alta, backend | Codex (`gpt-6.1-sol`, con el esfuerzo según la carga) | Backend pesado, scripts matemáticos, pipelines de datos, lógica de persistencia |
+| Media o alta, backend | Codex (`gpt-6.3-astra` en medium/high; `gpt-6.1-sol` en low; codex-cli ≥ 0.177) | Backend pesado, scripts matemáticos, pipelines de datos, lógica de persistencia |
 | Alta | `gemini-4-argon-high` | Estrategia B2B, diagnósticos, ofertas, arquitectura de soluciones, investigación |
 | Alta, código | `claude-opus-5-5-high` | Arquitectura de código compleja, escenas 3D nuevas, auditorías técnicas |
 | Crítica | `gemini-4-argon-high` o `claude-opus-5-5-high`, más revisión humana | Precio, contratos, datos personales, producción |

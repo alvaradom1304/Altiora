@@ -230,7 +230,7 @@ def retired_reason(model: str | None, cfg: dict, today: str | None = None, provi
 
 def build_command(provider: str, prof: dict, cfg: dict, cwd: str, add_dirs: list[str], mcp_configs: list[str],
                   allow_write: bool = False, allow_exec: bool = False, interactive: bool = False,
-                  det_cmd: str | None = None) -> list[str]:
+                  det_cmd: str | None = None, codex_bin: str | None = None) -> list[str]:
     eff, sec = prof["effort"], cfg["security"]
     if provider == "det":
         return split_cmd(det_cmd or "")
@@ -257,7 +257,7 @@ def build_command(provider: str, prof: dict, cfg: dict, cwd: str, add_dirs: list
         flags = list(prof.get("codex_flags", []))
         if "--ignore-user-config" in flags and sys.platform == "win32" and sec.get("codex_windows_sandbox"):
             flags += ["-c", f"windows.sandbox={sec['codex_windows_sandbox']}"]
-        return ["codex", "exec", "-s", sandbox, "--skip-git-repo-check", "--ephemeral", "--json",
+        return [codex_bin or codex_binary(cfg), "exec", "-s", sandbox, "--skip-git-repo-check", "--ephemeral", "--json",
                 *flags, "-m", model, "-c", f"model_reasoning_effort={eff}", "-C", cwd, "-"]
     if provider == "agy":
         mode = sec["agy_mode_write"] if allow_write else sec["agy_mode"]
@@ -454,6 +454,117 @@ def new_task_id(task: str) -> str:
     return "T-" + time.strftime("%Y%m%d%H%M%S") + "-" + hashlib.sha256(task.encode("utf-8")).hexdigest()[:6]
 
 
+def codex_binary(cfg: dict, env: dict | None = None) -> str:
+    """Binario de Codex de fuente confiable: solo security.codex_bin (profiles.json, protegido) o 'codex' del PATH.
+    PREAMBRA_CODEX_BIN se ignora: una variable de entorno la puede fijar cualquier proceso y el preflight ejecuta
+    el binario con --version (revision REV-ASTRA-01, P1)."""
+    return cfg["security"].get("codex_bin", "").strip() or "codex"
+
+
+def codex_env_override(env: dict | None = None) -> str:
+    """Valor de PREAMBRA_CODEX_BIN si existe; solo para avisar de que se ignora."""
+    source = os.environ if env is None else env
+    return source.get("PREAMBRA_CODEX_BIN", "").strip()
+
+
+def codex_needs_version(model: str) -> bool:
+    """Solo los modelos con version minima exigen sondear la CLI; el resto no ejecuta nada en el preflight."""
+    return model.startswith("gpt-6.3")
+
+
+def codex_version(exe: str) -> str | None:
+    try:
+        proc = subprocess.run([exe, "--version"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    match = re.fullmatch(r"(?:codex(?:-cli)?\s+)?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)",
+                         proc.stdout.strip(), re.IGNORECASE)
+    return match.group(1) if match else None
+
+
+def codex_version_block(model: str, version: str | None, cfg: dict) -> str | None:
+    if not codex_needs_version(model):
+        return None
+    minimum = cfg["security"].get("codex_min_version", "0.177.0")
+    if not isinstance(minimum, str) or not re.fullmatch(r"\d+\.\d+\.\d+", minimum):
+        return "security.codex_min_version invalida: se exige una version X.Y.Z"
+    required = tuple(map(int, minimum.split(".")))
+    if version:
+        release = version.split("+", 1)[0]
+        core, sep, _ = release.partition("-")
+        actual = tuple(map(int, core.split(".")))
+        if actual > required or (actual == required and not sep):
+            return None
+    return (f"{model} requiere codex-cli >= {minimum}; version detectada: "
+            f"{version or 'ilegible'}. Configure security.codex_bin en profiles.json (edicion humana).")
+
+
+def codex_write_blocks(a, provider: str, root: Path | None, cfg: dict) -> list[str]:
+    if not a.allow_write:
+        return []
+    accepted = getattr(a, "accept_codex_write_limits", False)
+    prefix = f"--allow-write bloqueado para {provider} (proveedor efectivo)"
+    if provider == "agy":
+        return [f"{prefix}: Agy no puede denegar rutas protegidas"]
+    if provider != "codex":
+        return [f"{prefix}: la autorizacion de Codex solo cubre codex"] if accepted else []
+    if not accepted:
+        return [f"{prefix}: requiere --accept-codex-write-limits"]
+    blocks = []
+    if a.context_file:
+        blocks.append(f"{prefix}: incompatible con --context-file")
+    if not getattr(a, "no_fallback", False):
+        blocks.append(f"{prefix}: requiere --no-fallback")
+    if getattr(a, "interactive", False):
+        blocks.append(f"{prefix}: incompatible con --interactive")
+    if root is None or not root.is_dir():
+        blocks.append(f"{prefix}: raiz del proyecto no disponible")
+    if blocks:
+        return blocks
+    names = [n.lower() for n in cfg["security"]["protected_names"]]
+    matches = []
+
+    def fail(exc):
+        raise RuntimeError(f"inventario de escritura incompleto: {exc}")
+
+    linked = []
+    try:
+        for base, dirs, files in os.walk(root, onerror=fail, followlinks=False):
+            dirs[:] = [d for d in dirs if d not in {".git", "node_modules"}]
+            for d in dirs:  # os.walk no entra en enlaces ni junctions: su contenido no se inventaria (REV-ASTRA-01, P1)
+                full = Path(base) / d
+                if os.path.islink(full) or getattr(os.path, "isjunction", lambda _p: False)(full):
+                    linked.append(full.relative_to(root).as_posix())
+            for filename in files:
+                if any(fnmatch.fnmatchcase(filename.lower(), pattern) for pattern in names):
+                    matches.append((Path(base) / filename).relative_to(root).as_posix())
+    except (OSError, RuntimeError) as exc:
+        blocks.append(f"{prefix}: {exc}")
+    if matches:
+        blocks.append(f"{prefix}: archivos protegidos: " + ", ".join(sorted(matches)))
+    if linked:
+        blocks.append(f"{prefix}: enlaces de directorio sin inventariar: " + ", ".join(sorted(linked)))
+    return blocks
+
+
+def save_raw(directory: Path, task_id: str, attempt: int, provider: str, output: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
+    stem = f"{task_id}-{attempt}-{provider}-{stamp}"
+    index = 0
+    while True:
+        path = directory / (stem + (f"-{index}" if index else "") + ".jsonl")
+        try:
+            with path.open("x", encoding="utf-8") as stream:
+                stream.write(output)
+            return path
+        except FileExistsError:
+            index += 1
+
+
 def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> dict:
     which, git = which or shutil.which, git or git_info
     chain = chain_from_env(env)
@@ -472,16 +583,16 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
     signals = risk_signals(task) if task else []
     if signals and not a.approved_risk:
         blocks.append(f"riesgo critical en la tarea {signals}: requiere aprobacion humana (--approved-risk)")
-    if a.allow_write and (chosen_pre := next((p for p in ([a.provider] if a.provider else []) + list(prof["providers"])
-                                              if which(p)), None)) in ("codex", "agy"):
-        blocks.append("--allow-write bloqueado para codex/agy (proveedor efectivo): su sandbox no puede denegar rutas protegidas")
     if (a.det_cmd or a.verify_cmd) and not a.accept_script_risk:
         blocks.append("--det-cmd/--verify-cmd ejecutan codigo del proyecto SIN sandbox (red y escritura externa no se "
                       "pueden impedir en esta plataforma): exige --accept-script-risk")
     if a.allow_exec and signals:
         blocks.append("--allow-exec no se combina con tareas de riesgo critical: los scripts escapan a las reglas por herramienta")
     known = cfg.get("known_providers", ["claude", "codex", "agy"])
-    available = {p: bool(which(p)) for p in known}
+    requested_bin = codex_binary(cfg, env)
+    codex_exe = resolve_exe(requested_bin, which)
+    version = None
+    available = {p: bool(codex_exe) if p == "codex" else bool(which(p)) for p in known}
     installed = dict(available)  # diagnostico: instalado != habilitado (agy queda en False sin aceptacion)
     if a.det_cmd:
         order = ["det"]
@@ -516,14 +627,23 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         if not getattr(a, "no_fallback", False):
             blocks.append(f"ningun proveedor disponible en {order}")
     else:
+        blocks += codex_write_blocks(a, chosen, root, cfg)
+        model = model_for(chosen, prof["effort"], cfg) if chosen != "det" else ""
+        if chosen == "codex" and codex_needs_version(model):
+            if blocks:  # ya bloqueado: no se ejecuta ningun binario (REV-ASTRA-01, P1)
+                version = None
+            else:
+                version = codex_version(codex_exe)
+                if problem := codex_version_block(model, version, cfg):
+                    blocks.append(problem)
         cmd = build_command(chosen, prof, cfg, a.cwd, a.add_dir, a.mcp_config, a.allow_write, a.allow_exec,
-                            getattr(a, "interactive", False), a.det_cmd)
+                            getattr(a, "interactive", False), a.det_cmd, codex_bin=codex_exe)
         blocks += security_check(cmd, chosen, cfg, getattr(a, "interactive", False))
         if a.context_file:
             blocks += check_context_files(a.context_file, root, cfg)
         blocks += check_script_cmd(a.det_cmd, root, cfg, "--det-cmd", Path(a.cwd))
         blocks += check_script_cmd(a.verify_cmd, root, cfg, "--verify-cmd", Path(a.cwd))
-        if chosen != "det" and not resolve_exe(cmd[0], which):
+        if chosen not in ("det", "codex") and not resolve_exe(cmd[0], which):
             blocks.append(f"ejecutable de {chosen} no es un binario nativo resoluble: se rechaza shell para evitar inyeccion")
         if getattr(a, "interactive", False) and not getattr(a, "accept_interactive_limits", False):
             blocks.append("modo interactivo sin presupuesto, registro ni integridad posterior: exige --accept-interactive-limits")
@@ -533,6 +653,8 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
     return {
         "status": "BLOCKED" if blocks else "READY", "blocks": blocks, **proj, "task_id": a.task_id,
         "profile": prof["name"], "provider_order": order, "providers_available": available,
+        "codex_bin": codex_exe or requested_bin, "codex_version": version,
+        "codex_bin_env_ignorado": bool(codex_env_override(env)),
         "providers_installed": installed,
         "agy_gate": "ACEPTADO (--accept-agy-limits)" if getattr(a, "accept_agy_limits", False)
                     else "BLOQUEADO: requiere autorizacion explicita del fundador (--accept-agy-limits)",
@@ -671,7 +793,9 @@ def parser(cfg: dict) -> argparse.ArgumentParser:
     ap.add_argument("--effort")
     ap.add_argument("--reason")
     ap.add_argument("--approved-risk", action="store_true", help="El fundador aprobo el riesgo detectado.")
-    ap.add_argument("--allow-write", action="store_true", help="Codex workspace-write / Agy accept-edits.")
+    ap.add_argument("--allow-write", action="store_true", help="Solicita escritura. Agy permanece bloqueado.")
+    ap.add_argument("--accept-codex-write-limits", action="store_true",
+                    help="El fundador acepta que workspace-write de Codex no puede denegar rutas protegidas.")
     ap.add_argument("--allow-exec", action="store_true", help="Claude: anade exec_tools del perfil (Bash(python *)).")
     ap.add_argument("--context-file", action="append", default=[],
                     help="Codex/Agy: copia solo estos archivos (relativos al proyecto) a una carpeta neutra y trabaja alli.")
@@ -751,8 +875,16 @@ def main(argv: list[str] | None = None) -> int:
     if a.no_fallback:  # solo el proveedor elegido en el preflight; nunca un respaldo
         candidates = [report["provider"]] if report["provider"] else []
     for provider in candidates:
-        if a.allow_write and provider in ("codex", "agy"):
-            continue  # tampoco como respaldo
+        if a.allow_write and provider == "agy":
+            continue
+        if provider == "codex" and report["provider"] != "codex":
+            if a.allow_write:
+                continue  # Codex nunca recibe escritura como respaldo
+            fallback_model = model_for(provider, prof["effort"], cfg)
+            version = codex_version(report["codex_bin"]) if codex_needs_version(fallback_model) else None
+            if problem := codex_version_block(fallback_model, version, cfg):
+                print(json.dumps({"status": "BLOCKED", "blocks": [problem]}, ensure_ascii=False))
+                return 2
         run_cwd, run_task = a.cwd, task
         if a.context_file and provider in ("codex", "agy") and root:
             run_cwd = str(neutral_workspace(a.task_id, a.context_file, root))
@@ -760,7 +892,7 @@ def main(argv: list[str] | None = None) -> int:
             run_task = task + "\n\n[Lanzador] Archivos disponibles, rutas relativas a la carpeta de trabajo: " + \
                 ", ".join(Path(f).as_posix() for f in a.context_file) + ". No hay otros archivos del proyecto."
         cmd = build_command(provider, prof, cfg, run_cwd, a.add_dir, a.mcp_config, a.allow_write, a.allow_exec,
-                            False, a.det_cmd)
+                            False, a.det_cmd, codex_bin=report["codex_bin"])
         if security_check(cmd, provider, cfg):  # el respaldo pasa los mismos controles
             continue
         # Code Mode es experimental y solo para la sesion interactiva del piloto: un trabajador delegado no lo hereda
@@ -769,6 +901,7 @@ def main(argv: list[str] | None = None) -> int:
         tries = 1 if a.no_retry else cfg["limits"]["max_retries"] + 1
         for n in range(tries):
             again = check_limits(a, prof, cfg, chain, provider, read_log(Path(a.log)))
+            again += codex_write_blocks(a, provider, root, cfg)
             if again:  # presupuesto, coordinacion y duplicados se revalidan antes de cada intento y respaldo
                 print(json.dumps({"status": "BLOCKED", "task_id": a.task_id, "blocks": again}, ensure_ascii=False))
                 return 2
@@ -787,8 +920,7 @@ def main(argv: list[str] | None = None) -> int:
             stats = parse_stream(proc.stdout.splitlines()) if provider != "det" else {
                 **parse_stream([]), "resultado": proc.stdout.strip()[:200], "ok": True}
             if a.raw_dir:
-                Path(a.raw_dir).mkdir(parents=True, exist_ok=True)
-                (Path(a.raw_dir) / f"{a.task_id}-{attempt}-{provider}.jsonl").write_text(proc.stdout, encoding="utf-8")
+                save_raw(Path(a.raw_dir), a.task_id, attempt, provider, proc.stdout)
             stats["segundos"] = stats["segundos"] or round(time.time() - t0)
             ok = proc.returncode == 0 and stats["ok"]
             calidad = ""
