@@ -455,9 +455,21 @@ def new_task_id(task: str) -> str:
 
 
 def codex_binary(cfg: dict, env: dict | None = None) -> str:
+    """Binario de Codex de fuente confiable: solo security.codex_bin (profiles.json, protegido) o 'codex' del PATH.
+    PREAMBRA_CODEX_BIN se ignora: una variable de entorno la puede fijar cualquier proceso y el preflight ejecuta
+    el binario con --version (revision REV-ASTRA-01, P1)."""
+    return cfg["security"].get("codex_bin", "").strip() or "codex"
+
+
+def codex_env_override(env: dict | None = None) -> str:
+    """Valor de PREAMBRA_CODEX_BIN si existe; solo para avisar de que se ignora."""
     source = os.environ if env is None else env
-    return (source.get("PREAMBRA_CODEX_BIN", "").strip()
-            or cfg["security"].get("codex_bin", "").strip() or "codex")
+    return source.get("PREAMBRA_CODEX_BIN", "").strip()
+
+
+def codex_needs_version(model: str) -> bool:
+    """Solo los modelos con version minima exigen sondear la CLI; el resto no ejecuta nada en el preflight."""
+    return model.startswith("gpt-6.3")
 
 
 def codex_version(exe: str) -> str | None:
@@ -474,7 +486,7 @@ def codex_version(exe: str) -> str | None:
 
 
 def codex_version_block(model: str, version: str | None, cfg: dict) -> str | None:
-    if not model.startswith("gpt-6.3"):
+    if not codex_needs_version(model):
         return None
     minimum = cfg["security"].get("codex_min_version", "0.177.0")
     if not isinstance(minimum, str) or not re.fullmatch(r"\d+\.\d+\.\d+", minimum):
@@ -487,7 +499,7 @@ def codex_version_block(model: str, version: str | None, cfg: dict) -> str | Non
         if actual > required or (actual == required and not sep):
             return None
     return (f"{model} requiere codex-cli >= {minimum}; version detectada: "
-            f"{version or 'ilegible'}. Configure PREAMBRA_CODEX_BIN o security.codex_bin.")
+            f"{version or 'ilegible'}. Configure security.codex_bin en profiles.json (edicion humana).")
 
 
 def codex_write_blocks(a, provider: str, root: Path | None, cfg: dict) -> list[str]:
@@ -518,9 +530,14 @@ def codex_write_blocks(a, provider: str, root: Path | None, cfg: dict) -> list[s
     def fail(exc):
         raise RuntimeError(f"inventario de escritura incompleto: {exc}")
 
+    linked = []
     try:
         for base, dirs, files in os.walk(root, onerror=fail, followlinks=False):
             dirs[:] = [d for d in dirs if d not in {".git", "node_modules"}]
+            for d in dirs:  # os.walk no entra en enlaces ni junctions: su contenido no se inventaria (REV-ASTRA-01, P1)
+                full = Path(base) / d
+                if os.path.islink(full) or getattr(os.path, "isjunction", lambda _p: False)(full):
+                    linked.append(full.relative_to(root).as_posix())
             for filename in files:
                 if any(fnmatch.fnmatchcase(filename.lower(), pattern) for pattern in names):
                     matches.append((Path(base) / filename).relative_to(root).as_posix())
@@ -528,6 +545,8 @@ def codex_write_blocks(a, provider: str, root: Path | None, cfg: dict) -> list[s
         blocks.append(f"{prefix}: {exc}")
     if matches:
         blocks.append(f"{prefix}: archivos protegidos: " + ", ".join(sorted(matches)))
+    if linked:
+        blocks.append(f"{prefix}: enlaces de directorio sin inventariar: " + ", ".join(sorted(linked)))
     return blocks
 
 
@@ -609,11 +628,14 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
             blocks.append(f"ningun proveedor disponible en {order}")
     else:
         blocks += codex_write_blocks(a, chosen, root, cfg)
-        if chosen == "codex":
-            version = codex_version(codex_exe)
-            model = model_for(chosen, prof["effort"], cfg)
-            if problem := codex_version_block(model, version, cfg):
-                blocks.append(problem)
+        model = model_for(chosen, prof["effort"], cfg) if chosen != "det" else ""
+        if chosen == "codex" and codex_needs_version(model):
+            if blocks:  # ya bloqueado: no se ejecuta ningun binario (REV-ASTRA-01, P1)
+                version = None
+            else:
+                version = codex_version(codex_exe)
+                if problem := codex_version_block(model, version, cfg):
+                    blocks.append(problem)
         cmd = build_command(chosen, prof, cfg, a.cwd, a.add_dir, a.mcp_config, a.allow_write, a.allow_exec,
                             getattr(a, "interactive", False), a.det_cmd, codex_bin=codex_exe)
         blocks += security_check(cmd, chosen, cfg, getattr(a, "interactive", False))
@@ -632,6 +654,7 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         "status": "BLOCKED" if blocks else "READY", "blocks": blocks, **proj, "task_id": a.task_id,
         "profile": prof["name"], "provider_order": order, "providers_available": available,
         "codex_bin": codex_exe or requested_bin, "codex_version": version,
+        "codex_bin_env_ignorado": bool(codex_env_override(env)),
         "providers_installed": installed,
         "agy_gate": "ACEPTADO (--accept-agy-limits)" if getattr(a, "accept_agy_limits", False)
                     else "BLOQUEADO: requiere autorizacion explicita del fundador (--accept-agy-limits)",
@@ -857,8 +880,9 @@ def main(argv: list[str] | None = None) -> int:
         if provider == "codex" and report["provider"] != "codex":
             if a.allow_write:
                 continue  # Codex nunca recibe escritura como respaldo
-            version = codex_version(report["codex_bin"])
-            if problem := codex_version_block(model_for(provider, prof["effort"], cfg), version, cfg):
+            fallback_model = model_for(provider, prof["effort"], cfg)
+            version = codex_version(report["codex_bin"]) if codex_needs_version(fallback_model) else None
+            if problem := codex_version_block(fallback_model, version, cfg):
                 print(json.dumps({"status": "BLOCKED", "blocks": [problem]}, ensure_ascii=False))
                 return 2
         run_cwd, run_task = a.cwd, task

@@ -588,26 +588,59 @@ class CodexUpdateTest(unittest.TestCase):
         self.assertEqual(r["status"], "BLOCKED")
         self.assertIn("denegado", " ".join(r["blocks"]))
 
-    def test_binary_precedence_and_report(self):
+    def test_binary_only_from_trusted_config(self):
         cfg = copy.deepcopy(CFG)
-        cfg["security"]["codex_bin"] = "configured.exe"
-        for env, configured, expected in [
-            ({"PREAMBRA_CODEX_BIN": "desktop.exe"}, "configured.exe", "desktop.exe"),
-            ({}, "configured.exe", "configured.exe"),
-            ({}, "", "codex"),
+        for env, configured, expected, ignored in [
+            ({"PREAMBRA_CODEX_BIN": "evil.exe"}, "configured.exe", "configured.exe", True),  # la variable se ignora
+            ({"PREAMBRA_CODEX_BIN": "evil.exe"}, "", "codex", True),
+            ({}, "configured.exe", "configured.exe", False),
+            ({}, "", "codex", False),
         ]:
             cfg["security"]["codex_bin"] = configured
             r = pf(args(provider="codex"), env=env, cfg=cfg)
             self.assertEqual(r["codex_bin"], f"/bin/{expected}")
             self.assertEqual(r["command"][0], r["codex_bin"])
-            self.assertEqual(r["codex_version"], "0.177.1")
+            self.assertEqual(r["codex_bin_env_ignorado"], ignored)
 
-    def test_missing_explicit_binary_does_not_use_path_codex(self):
-        r = pf(args(provider="codex", no_fallback=True),
-               env={"PREAMBRA_CODEX_BIN": "missing.exe"},
+    def test_env_binary_is_never_executed(self):
+        with patch.object(lean, "codex_version", return_value="0.177.1") as probe:
+            lean.preflight(args(provider="codex"), CFG, which=lambda p: f"/bin/{p}", git=git_altiora,
+                           env={"PREAMBRA_CODEX_BIN": "evil.exe"})
+        self.assertTrue(all("evil" not in str(c.args) for c in probe.call_args_list))
+
+    def test_no_version_probe_when_already_blocked_or_not_needed(self):
+        with patch.object(lean, "codex_version", return_value="0.177.1") as probe:
+            r = lean.preflight(args("Publica el anuncio y gasta el presupuesto", provider="codex"), CFG,
+                               which=lambda p: f"/bin/{p}", git=git_altiora, env={})
+            self.assertEqual(r["status"], "BLOCKED")  # riesgo sin --approved-risk: no se ejecuta ningun binario
+            probe.assert_not_called()
+            lean.preflight(args(provider="codex", effort="low"), CFG,  # gpt-6.1-sol: sin version minima
+                           which=lambda p: f"/bin/{p}", git=git_altiora, env={})
+            probe.assert_not_called()
+
+    def test_configured_cmd_binary_rejected(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["security"]["codex_bin"] = "codex.cmd"
+        with patch.object(lean.sys, "platform", "win32"):
+            r = pf(args(provider="codex", no_fallback=True), cfg=cfg, which=lambda p: f"C:/bin/{p}")
+        self.assertEqual(r["status"], "BLOCKED")
+        self.assertFalse(r["providers_available"]["codex"])
+
+    def test_missing_configured_binary_does_not_use_path_codex(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["security"]["codex_bin"] = "missing.exe"
+        r = pf(args(provider="codex", no_fallback=True), cfg=cfg,
                which=lambda p: None if p == "missing.exe" else f"/bin/{p}")
         self.assertEqual(r["status"], "BLOCKED")
         self.assertFalse(r["providers_available"]["codex"])
+
+    def test_write_blocked_with_directory_link(self):
+        (self.root / "enlazada").mkdir()
+        real_islink = lean.os.path.islink
+        with patch.object(lean.os.path, "islink", lambda p: str(p).endswith("enlazada") or real_islink(p)):
+            r = pf(self.write_args(), git=self.project)
+        self.assertEqual(r["status"], "BLOCKED")
+        self.assertIn("enlaces de directorio sin inventariar: enlazada", " ".join(r["blocks"]))
 
     def test_version_gate(self):
         for version in ("0.167.0-alpha.3.2", "0.176.99", "0.177.0-alpha.1", None):
@@ -627,7 +660,11 @@ class CodexUpdateTest(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["timeout"], 10)
             run.return_value = lean.subprocess.CompletedProcess([], 0, "desconocida", "")
             self.assertIsNone(lean.codex_version("desktop.exe"))
+            run.return_value = lean.subprocess.CompletedProcess([], 1, "codex-cli 0.177.1\n", "error")
+            self.assertIsNone(lean.codex_version("desktop.exe"))  # codigo de salida distinto de cero
             run.side_effect = lean.subprocess.TimeoutExpired("codex", 10)
+            self.assertIsNone(lean.codex_version("desktop.exe"))
+            run.side_effect = OSError("no ejecutable")
             self.assertIsNone(lean.codex_version("desktop.exe"))
 
     def test_raw_same_second_is_exclusive(self):
