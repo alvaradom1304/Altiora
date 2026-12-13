@@ -51,7 +51,8 @@
         "GPT-6 Luna",
         "GPT-6.1 Sol",
         "GPT-6.2 Sol",
-        "GPT-6.2 Astra"
+        "GPT-6.2 Astra",
+        "GPT-6.3 Astra (configured as gpt-6.3-astra in PREAMBRA LEAN profiles; Codex CLI >= 0.177.0; runtime not verified here)"
       ],
       "effort_policy": [
         "low",
