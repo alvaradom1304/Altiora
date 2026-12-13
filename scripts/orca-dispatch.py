@@ -673,8 +673,8 @@ EFFORT_HINTS = {
 MODEL_HINTS = {
     "codex": {
         "low": "Candidato: GPT-6 Luna para tareas repetitivas; comprueba /model y acceso real.",
-        "medium": "Candidato: GPT-6.2 Sol para trabajo diario; si no aparece, elige uno disponible y ajusta el esfuerzo.",
-        "default": "Candidato: GPT-6.2 Astra para problemas difíciles, solo si está habilitado. Consulta /model.",
+        "medium": "Perfil LEAN: GPT-6.3 Astra (gpt-6.3-astra), si está disponible; requiere Codex CLI >= 0.177.0. Comprueba /model.",
+        "default": "Perfil LEAN: GPT-6.3 Astra (gpt-6.3-astra), si está disponible; confirma el modelo y el esfuerzo en /model.",
     },
     "claude": {
         "low": "Candidato: alias haiku, si está disponible; comprueba /model.",
