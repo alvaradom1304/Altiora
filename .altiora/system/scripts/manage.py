@@ -81,6 +81,19 @@ def command(target, runtime, event):
     return shlex.join(parts)
 
 
+def portable_claude_hook(handler, runtime, event):
+    """Formato portable de Claude Code (PR #107): command = interprete Python y args con rutas relativas a
+    ${CLAUDE_PROJECT_DIR}. Exige exactamente el guard del proyecto, el runtime y el evento esperados."""
+    if runtime != "claude" or not isinstance(handler, dict):
+        return False
+    exe, args = handler.get("command"), handler.get("args")
+    if not isinstance(exe, str) or "python" not in Path(exe.replace("\\", "/")).name.lower():
+        return False
+    expected = ["${CLAUDE_PROJECT_DIR}/.altiora/system/scripts/guard.py", "--runtime", "claude",
+                "--project", "${CLAUDE_PROJECT_DIR}", "--event", event]
+    return args == expected
+
+
 def hook_config(target, runtime, existing):
     cfg = copy.deepcopy(existing or {})
     if not isinstance(cfg, dict):
@@ -401,7 +414,8 @@ def doctor(target):
                 # json.dumps escapes quotes, so inspect handler values instead.
                 groups = holder.get(event, [])
                 handlers = groups if runtime == "antigravity" and event == "SessionStart" else [h for g in groups for h in g.get("hooks", [])]
-                if not any(h.get("command") == command(target, runtime, event) for h in handlers):
+                if not any(h.get("command") == command(target, runtime, event) or portable_claude_hook(h, runtime, event)
+                           for h in handlers):
                     errors.append(f"Hook ausente: {runtime}/{event}")
     for name in ["project", "policy"]:
         value = load(safe(target, f".altiora/{name}.json"))
