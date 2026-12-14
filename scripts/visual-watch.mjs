@@ -52,8 +52,12 @@ export function changesSince(previous, current) {
     // that did not yet include release fields.
     if (Object.hasOwn(before, "release_tag") &&
         before.release_tag !== after.release_tag) {
+      const packageFromTag = tag => /^(?<name>@[^/@]+\/[^/@]+|[^/@\s]+)@[^@\s]+$/.exec(tag ?? "")?.groups.name;
+      const previousPackage = packageFromTag(before.release_tag);
+      const currentPackage = packageFromTag(after.release_tag);
+      const streamChanged = previousPackage && currentPackage && previousPackage !== currentPackage;
       changes.push({
-        id: after.id, kind: "STABLE_RELEASE", priority: after.priority,
+        id: after.id, kind: streamChanged ? "RELEASE_STREAM_CHANGED" : "STABLE_RELEASE", priority: after.priority,
         previous: before.release_tag ?? null, current: after.release_tag ?? null
       });
     }
@@ -80,7 +84,7 @@ export function changesSince(previous, current) {
 }
 
 export function reportText(current, changes, isBaseline) {
-  const alerts = changes.filter(c=>["ARCHIVED","DISABLED","LICENSE","STABLE_RELEASE"].includes(c.kind));
+  const alerts = changes.filter(c=>["ARCHIVED","DISABLED","LICENSE","STABLE_RELEASE","RELEASE_STREAM_CHANGED"].includes(c.kind));
   return [
     "# Altiora · Visual Tech Scout — revisión de repositorios",
     "",
@@ -98,7 +102,7 @@ export function reportText(current, changes, isBaseline) {
     ) : ["Sin cambios relevantes."]),
     "",
     "## Protocolo para visual-tech-scout",
-    "1. Priorizar ARCHIVED, DISABLED, LICENSE y STABLE_RELEASE; toda versión requiere revisar changelog, seguridad y ruptura de API.",
+    "1. Priorizar ARCHIVED, DISABLED, LICENSE y STABLE_RELEASE; RELEASE_STREAM_CHANGED indica etiquetas de paquetes distintos, no una actualización del mismo paquete.",
     "2. Inspeccionar changelog, versión estable, derechos comerciales y CVEs antes de proponer un cambio.",
     "3. Crear prueba aislada del producto y comparar calidad, rendimiento, accesibilidad y complejidad.",
     "4. Si el cambio aporta valor medido, crear otra PR para instalación o mejora, con rollback y QA.",

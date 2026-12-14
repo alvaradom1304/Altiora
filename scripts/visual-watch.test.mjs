@@ -47,6 +47,16 @@ test("stable releases are detected only after a release baseline exists",()=>{
   assert.match(reportText({entries:[b]},changesSince({entries:[a]},{entries:[b]}),false),/STABLE_RELEASE/);
 });
 
+test("monorepo package switch is an alert, not an update of the same package",()=>{
+  const a={...normalizeEntry(e("org/name"),d()),release_tag:"@lottiefiles/dotlottie-wc@0.11.0"};
+  const b={...a,release_tag:"@lottiefiles/dotlottie-solid@0.8.3"};
+  const c={...a,release_tag:"@lottiefiles/dotlottie-wc@0.12.2"};
+  const changes=changesSince({entries:[a]},{entries:[b]});
+  assert.deepEqual(changes.map(x=>x.kind),["RELEASE_STREAM_CHANGED"]);
+  assert.match(reportText({entries:[b]},changes,false),/Alertas de riesgo:\*\* 1/);
+  assert.deepEqual(changesSince({entries:[a]},{entries:[c]}).map(x=>x.kind),["STABLE_RELEASE"]);
+});
+
 test("license and archival transitions are escalated",()=>{
   const before={entries:[normalizeEntry(e("org/name","P2"),d())]};
   const next={entries:[normalizeEntry(e("org/name","P2"),{...d(),"archived":true,license:{spdx_id:"GPL-3.0"}})]};
