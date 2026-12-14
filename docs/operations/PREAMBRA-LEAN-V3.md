@@ -245,3 +245,14 @@ Origen: orden del fundador («quitar bloqueo y actualizar PREAMBRA con lo nuevo,
 - **Escritura de Codex:** sigue bloqueada por defecto. Se permite solo con `--allow-write --accept-codex-write-limits --no-fallback`, sin `--context-file` ni `--interactive`, y si la raíz del proyecto no contiene archivos de `protected_names` (se ignoran `.git` y `node_modules`). La integridad se compara antes y después (violación → código 3; se detecta, no se revierte). Codex nunca recibe escritura como respaldo. Agy sigue bloqueado.
 - **Evidencia:** la salida bruta de `--raw-dir` lleva fecha y hora UTC y nunca sobrescribe una corrida anterior.
 - **Pruebas:** `python -m unittest scripts/test_lean_run.py` → 91 OK. Preflight real: PATH 0.167 → BLOCKED por versión; app 0.177.1 con escritura autorizada → READY; sin `--accept-codex-write-limits` → BLOCKED.
+
+### Contexto acotado de Astra (optativo)
+
+Use este modo para trabajo de solo lectura que cabe en el enunciado y hasta tres guías concretas. No lo use cuando el encargo necesite archivos de producción, herramientas, hooks nativos o referencias enlazadas dentro de las skills. El modo normal no cambia.
+
+    python scripts/lean_run.py --check --project auto --provider codex --no-fallback --focused-context
+    python scripts/lean_run.py --check --project auto --provider codex --no-fallback --focused-context --focus-skill motion-design
+
+El preflight informa el tamaño de la política y de las referencias planificadas; no invoca un modelo. Para ejecutar, quite --check, agregue --task-file y --log, y use --no-retry para limitarse a un intento. El lanzamiento crea una carpeta nueva con las reglas LEAN y únicamente las guías explícitas en formato Markdown como material de lectura. No monta el repositorio ni agrega configuraciones, scripts, MCP o skills nativas. La verificación de integridad sigue usando la raíz original. No cambia los permisos de Codex, la aprobación, la configuración global ni el límite de contexto; lo que Codex adjunte por su cuenta no se mide aquí.
+
+Medición en Lenovo antes de una nueva invocación: AGENTS.md de Altiora, 26.276 bytes, frente a 999 bytes de la política LEAN; la ruta simple no añade referencias y la de motion-design añade una de 4.413 bytes. Son tamaños del material local, no tokens ni ahorro real medido. Una corrida anterior sin recorte superó el límite de instrucciones combinadas (33.729 frente a 32.768 bytes) y reportó 401 skills adicionales no visibles. Un smoke real opcional y autorizado deberá confirmar los avisos y el consumo tras el cambio.
