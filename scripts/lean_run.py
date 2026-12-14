@@ -574,6 +574,8 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
         a.project = detect_project(Path(a.cwd), cfg, git=git) or "auto"
     proj, pblocks, root = check_project(a.project, Path(a.cwd), a.add_dir, a.allow_external_dir, cfg, git=git)
     blocks += pblocks
+    focus, focus_blocks = focused_context(a, root)
+    blocks += focus_blocks
     task = Path(a.task_file).read_text(encoding="utf-8") if a.task_file and Path(a.task_file).is_file() else ""
     if not a.task_id and task:
         a.task_id = new_task_id(task)
@@ -653,6 +655,7 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
     return {
         "status": "BLOCKED" if blocks else "READY", "blocks": blocks, **proj, "task_id": a.task_id,
         "profile": prof["name"], "provider_order": order, "providers_available": available,
+        **({"context": focus} if focus else {}),
         "codex_bin": codex_exe or requested_bin, "codex_version": version,
         "codex_bin_env_ignorado": bool(codex_env_override(env)),
         "providers_installed": installed,
@@ -676,7 +679,47 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
     }
 
 
-def neutral_workspace(task_id: str, files: list[str], root: Path) -> Path:
+def focused_context(a, root: Path | None) -> tuple[dict | None, list[str]]:
+    """Advisory planning only. Selected skill text becomes reference material, not executable hooks."""
+    skills = list(dict.fromkeys(getattr(a, "focus_skill", [])))
+    if not getattr(a, "focused_context", False):
+        return None, ["--focus-skill requiere --focused-context"] if skills else []
+    conflicts = [flag for field, flag in (
+        ("allow_write", "--allow-write"), ("allow_exec", "--allow-exec"),
+        ("accept_codex_write_limits", "--accept-codex-write-limits"),
+        ("add_dir", "--add-dir"), ("mcp_config", "--mcp-config"),
+        ("context_file", "--context-file"), ("interactive", "--interactive"),
+        ("det_cmd", "--det-cmd"), ("verify_cmd", "--verify-cmd"),
+        ("allow_external_dir", "--allow-external-dir"),
+    ) if getattr(a, field, False)]
+    blocks = [f"--focused-context no se combina con {flag}" for flag in conflicts]
+    if a.provider != "codex" or not getattr(a, "no_fallback", False):
+        blocks.append("--focused-context requiere --provider codex --no-fallback")
+    if root is None:
+        blocks.append("--focused-context requiere un proyecto registrado")
+    if len(skills) > 3:
+        blocks.append("--focused-context admite hasta 3 skills explicitas")
+    refs = []
+    for name in skills[:3]:
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or len(name) > 64:
+            blocks.append(f"--focus-skill invalida: {name!r}")
+            continue
+        source = root / "skills" / name / "SKILL.md" if root else None
+        if source is None or not source.is_file() or source.resolve() != source:
+            blocks.append(f"--focus-skill no disponible como referencia local canonica: {name}")
+            continue
+        size = source.stat().st_size
+        if size > 8192 or sum(item["bytes"] for item in refs) + size > 12288:
+            blocks.append(f"--focus-skill supera el presupuesto de referencias: {name}")
+            continue
+        refs.append({"name": name, "bytes": size, "path": f"preambra-referencias/{name}.md"})
+    return {"mode": "focused_read_only", "project_policy_bytes": LEAN_PROMPT.stat().st_size,
+            "skill_reference_bytes": sum(item["bytes"] for item in refs),
+            "skill_references": refs, "native_project_skills": "not mounted",
+            "global_context": "unchanged; not measured"}, blocks
+
+
+def neutral_workspace(task_id: str, files: list[str], root: Path, *, focus: dict | None = None) -> Path:
     """Carpeta neutra: solo los archivos autorizados (rutas relativas al proyecto) y las reglas LEAN como AGENTS.md.
     Evita que Codex cargue AGENTS.md completo y las skills del repo (.agents/skills)."""
     if not valid_task_id(task_id):
@@ -691,7 +734,18 @@ def neutral_workspace(task_id: str, files: list[str], root: Path) -> Path:
             raise ValueError(f"destino fuera de la carpeta neutra: {rel}")
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, target)
-    (dest / "AGENTS.md").write_text(LEAN_PROMPT.read_text(encoding="utf-8"), encoding="utf-8")
+    (dest / "AGENTS.md").write_bytes(LEAN_PROMPT.read_bytes())
+    if focus:
+        for item in focus["skill_references"]:
+            source = root / "skills" / item["name"] / "SKILL.md"
+            target = dest / item["path"]
+            if not source.is_file() or source.resolve() != source:
+                raise ValueError("La referencia cambio desde el preflight: " + item["name"])
+            payload = source.read_bytes()
+            if len(payload) != item["bytes"]:
+                raise ValueError("El tamano de la referencia cambio desde el preflight: " + item["name"])
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes(payload)
     return dest
 
 
@@ -799,6 +853,10 @@ def parser(cfg: dict) -> argparse.ArgumentParser:
     ap.add_argument("--allow-exec", action="store_true", help="Claude: anade exec_tools del perfil (Bash(python *)).")
     ap.add_argument("--context-file", action="append", default=[],
                     help="Codex/Agy: copia solo estos archivos (relativos al proyecto) a una carpeta neutra y trabaja alli.")
+    ap.add_argument("--focused-context", action="store_true",
+                    help="Codex solo lectura: aplica las reglas LEAN sin montar el proyecto; requiere --no-fallback.")
+    ap.add_argument("--focus-skill", action="append", default=[], metavar="NOMBRE",
+                    help="Incluye el SKILL.md canonico como referencia de texto (hasta 3); no monta scripts ni plugins.")
     ap.add_argument("--task-id")
     ap.add_argument("--depends-on", action="append", default=[])
     ap.add_argument("--role", choices=["worker", "reviewer"], default="worker")
@@ -886,7 +944,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps({"status": "BLOCKED", "blocks": [problem]}, ensure_ascii=False))
                 return 2
         run_cwd, run_task = a.cwd, task
-        if a.context_file and provider in ("codex", "agy") and root:
+        if report.get("context") and root:
+            focus = report["context"]
+            try:
+                run_cwd = str(neutral_workspace(a.task_id, [], root, focus=focus))
+            except (OSError, ValueError) as exc:
+                print(json.dumps({"status": "BLOCKED", "blocks": [str(exc)]}, ensure_ascii=False))
+                return 2
+            references = ", ".join(item["path"] for item in focus["skill_references"])
+            run_task += "\n\n[Lanzador] Contexto de solo lectura: solo reglas LEAN y referencias seleccionadas."
+            if references:
+                run_task += " Lee estas referencias de trabajo: " + references + "."
+            run_task += " Si faltan archivos o dependencias, reportalo sin buscarlos fuera de esta carpeta."
+        elif a.context_file and provider in ("codex", "agy") and root:
             run_cwd = str(neutral_workspace(a.task_id, a.context_file, root))
             # CINE01-CDX-01 y EXC-CDX-02 fallaron buscando el archivo en otra ruta: se anuncia la ruta real en la neutra.
             run_task = task + "\n\n[Lanzador] Archivos disponibles, rutas relativas a la carpeta de trabajo: " + \

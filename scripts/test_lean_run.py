@@ -390,6 +390,64 @@ class RevisionV31Test(unittest.TestCase):
             self.assertIn(".lean-ctx/extractos.md", seen["task"])
             self.assertTrue((Path(seen["cwd"]) / ".lean-ctx" / "extractos.md").is_file())  # la ruta anunciada existe
 
+    def test_focused_context_policy_only_and_selected_skills(self):
+        for names, expected in (([], []), (["motion-design", "motion-design"], ["motion-design"])):
+            a = args(provider="codex", no_fallback=True, focused_context=True, focus_skill=names)
+            plan, errors = lean.focused_context(a, ROOT)
+            self.assertEqual(errors, [])
+            self.assertEqual([item["name"] for item in plan["skill_references"]], expected)
+            ws = lean.neutral_workspace("FOCUS-ONLY", [], ROOT, focus=plan)
+            self.assertEqual((ws / "AGENTS.md").read_bytes(), lean.LEAN_PROMPT.read_bytes())
+            self.assertFalse((ws / ".agents").exists())
+            self.assertFalse((ws / ".codex").exists())
+            self.assertFalse((ws / "skills").exists())
+            self.assertEqual(sorted(x.name for x in ws.iterdir()),
+                             ["AGENTS.md", "preambra-referencias"] if expected else ["AGENTS.md"])
+            if expected:
+                self.assertEqual((ws / "preambra-referencias/motion-design.md").read_bytes(),
+                                 (ROOT / "skills/motion-design/SKILL.md").read_bytes())
+
+    @patch.object(lean, "codex_version", return_value="0.177.1")
+    def test_focused_preflight_rejects_full_context_and_unsafe_modes(self, version):
+        for options, detail in (
+            ({"provider": "claude"}, "--provider codex --no-fallback"),
+            ({"no_fallback": False}, "--provider codex --no-fallback"),
+            ({"allow_write": True}, "--allow-write"),
+            ({"add_dir": ["."]}, "--add-dir"),
+            ({"context_file": ["AGENTS.md"]}, "--context-file"),
+            ({"focus_skill": ["../motion-design"]}, "--focus-skill invalida"),
+        ):
+            fields = {"provider": "codex", "no_fallback": True, "focused_context": True, **options}
+            report = pf(args(**fields))
+            self.assertEqual(report["status"], "BLOCKED")
+            self.assertTrue(any(detail in m for m in report["blocks"]), report["blocks"])
+        version.assert_not_called()
+
+    @patch.object(lean, "codex_version", return_value="0.177.1")
+    def test_focused_entrypoint_uses_references_and_read_only(self, _version):
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            task = tmp / "task.txt"
+            task.write_text("Disena un guion de motion graphics, sin exportar.", encoding="utf-8")
+            seen = []
+            def fake_run(cmd, provider, prompt, cwd, env):
+                seen.append((cmd, provider, prompt, cwd))
+                return lean.subprocess.CompletedProcess(cmd, 1, "", "")
+            with patch.object(lean, "run_provider", side_effect=fake_run), \
+                    patch.object(lean, "git_info", return_value=(ROOT, "https://github.com/alvaradom1304/Altiora.git")), \
+                    patch.object(lean.shutil, "which", side_effect=lambda p: f"/bin/{p}"):
+                lean.main(["--project", "altiora", "--cwd", str(ROOT), "--task-file", str(task),
+                           "--log", str(tmp / "log.csv"), "--task-id", "FOCUS-MOTION",
+                           "--provider", "codex", "--focused-context", "--focus-skill", "motion-design",
+                           "--no-fallback", "--no-retry"])
+            self.assertEqual(len(seen), 1)
+            cmd, provider, prompt, cwd = seen[0]
+            self.assertEqual(provider, "codex")
+            self.assertEqual(cmd[cmd.index("-s") + 1], "read-only")
+            self.assertIn("preambra-referencias/motion-design.md", prompt)
+            self.assertTrue((Path(cwd) / "preambra-referencias/motion-design.md").is_file())
+            self.assertNotEqual(Path(cwd), ROOT)
+
     @patch.object(lean, "codex_version", return_value="0.177.1")
     def test_limits_rechecked_before_each_attempt(self, _version):
         with tempfile.TemporaryDirectory() as d:
