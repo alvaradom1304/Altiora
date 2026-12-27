@@ -20,6 +20,7 @@ Uso: python scripts/lean_run.py --project auto --task-file t.txt --log consumo.c
 from __future__ import annotations
 
 import argparse
+import copy
 import re
 import tempfile
 import csv
@@ -38,6 +39,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES_FILE = ROOT / "team" / "profiles" / "profiles.json"
 LEAN_PROMPT = ROOT / "team" / "profiles" / "lean.md"
+CANDIDATES_DIR = ROOT / "team" / "profiles" / "candidates"
+CANDIDATE_KEYS = {"schema_version", "status", "created", "note", "replaces", "models", "evidence"}
 CHAIN_ENV = "PREAMBRA_DELEGATION_CHAIN"
 CODE_MODE_ENV = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE"
 SKIP_DIRS = {".git", "node_modules", "graphify-out", ".next", "dist", "build", "__pycache__", ".venv", "venv"}
@@ -58,6 +61,40 @@ from preambra_v2_routing import risk_signals  # noqa: E402
 
 def load_config(path: Path = PROFILES_FILE) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def apply_candidate(cfg: dict, name: str, directory: Path | None = None) -> dict:
+    """Copia de cfg con los modelos de una candidata opcional; profiles.json no cambia y sigue siendo el predeterminado.
+
+    Una candidata solo sustituye ids de modelo ya existentes: cualquier otra clave (seguridad, limites, perfiles)
+    se rechaza. 'replaces' debe coincidir con el valor vigente, para no aplicar una comparacion caducada."""
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+        raise ValueError(f"candidata invalida: {name!r}")
+    path = (directory or CANDIDATES_DIR) / f"{name}.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError(f"candidata no legible: {name} ({type(exc).__name__})") from exc
+    if not isinstance(data, dict) or data.get("schema_version") != 1 or data.get("status") != "CANDIDATE":
+        raise ValueError(f"candidata {name}: exige schema_version 1 y status CANDIDATE")
+    if extra := sorted(set(data) - CANDIDATE_KEYS):
+        raise ValueError(f"candidata {name}: claves no permitidas {extra}")
+    models, replaces = data.get("models"), data.get("replaces")
+    if not isinstance(models, dict) or not models or not isinstance(replaces, dict):
+        raise ValueError(f"candidata {name}: faltan models o replaces")
+    result = copy.deepcopy(cfg)
+    for provider, table in models.items():
+        if not isinstance(table, dict) or not table:
+            raise ValueError(f"candidata {name}: models.{provider} invalido")
+        for effort, model in table.items():
+            current = cfg["models"].get(provider, {}).get(effort)
+            if current is None or not isinstance(model, str) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", model):
+                raise ValueError(f"candidata {name}: {provider}.{effort} no existe en profiles.json o su modelo es invalido")
+            old = replaces.get(provider)
+            if not isinstance(old, dict) or old.get(effort) != current:
+                raise ValueError(f"candidata {name} caducada: {provider}.{effort} vigente es {current}")
+            result["models"][provider][effort] = model
+    return result
 
 
 def chain_from_env(env: dict | None = None) -> list[str]:
@@ -666,6 +703,7 @@ def preflight(a, cfg: dict, which=None, git=None, env: dict | None = None) -> di
                                                           or (retired and chosen != order[0]))),
         "retired_catalog": "PRESENTE" if cfg.get("retired_models") else "AUSENTE (no se excluyen modelos retirados)",
         "no_retry": bool(getattr(a, "no_retry", False)), "no_fallback": bool(getattr(a, "no_fallback", False)),
+        "model_candidate": getattr(a, "model_candidate", None),
         "model_planned": model_for(chosen, prof["effort"], cfg) if chosen else None,
         "model_effective": "NO_OBSERVADO (se lee del evento init al ejecutar)",
         "effort": prof["effort"], "tools_allowed": cmd[cmd.index("--allowedTools") + 1] if "--allowedTools" in cmd else None,
@@ -846,6 +884,8 @@ def parser(cfg: dict) -> argparse.ArgumentParser:
     ap.add_argument("--det-cmd", help="Ejecucion determinista sin IA (se prefiere cuando basta).")
     ap.add_argument("--effort")
     ap.add_argument("--reason")
+    ap.add_argument("--model-candidate", metavar="NOMBRE",
+                    help="Aplica una candidata de team/profiles/candidates/ solo en esta ejecucion (sin ella: perfiles vigentes).")
     ap.add_argument("--approved-risk", action="store_true", help="El fundador aprobo el riesgo detectado.")
     ap.add_argument("--allow-write", action="store_true", help="Solicita escritura. Agy permanece bloqueado.")
     ap.add_argument("--accept-codex-write-limits", action="store_true",
@@ -889,11 +929,26 @@ def main(argv: list[str] | None = None) -> int:
             pass
     cfg = load_config()
     a = parser(cfg).parse_args(argv)
+    base_cfg = cfg
+    if a.model_candidate is not None:
+        try:
+            cfg = apply_candidate(cfg, a.model_candidate)
+        except ValueError as exc:
+            print(json.dumps({"status": "BLOCKED", "blocks": [str(exc)]}, ensure_ascii=False))
+            return 2
     a.cwd = str(Path(a.cwd).resolve())
     if a.interactive and a.provider not in (None, "claude"):
         print(json.dumps({"status": "BLOCKED", "blocks": ["--interactive solo esta implementado para Claude CLI"]}))
         return 2
     report = preflight(a, cfg)
+
+    def candidate_applies(provider: str | None) -> bool:
+        return provider in cfg["models"] and (model_for(provider, report["effort"], cfg)
+                                              != model_for(provider, report["effort"], base_cfg))
+
+    if a.model_candidate is not None and report["provider"] and not candidate_applies(report["provider"]):
+        report["status"] = "BLOCKED"
+        report["blocks"].append(f"la candidata {a.model_candidate} no se aplica a {report['provider']} con esfuerzo {report['effort']}")
     if a.check or a.dry_run or report["status"] == "BLOCKED":
         if a.check:
             report.pop("command")
@@ -1008,7 +1063,7 @@ def main(argv: list[str] | None = None) -> int:
                 violations = integrity_diff(before, integrity_snapshot(root, cfg))  # el verificador tambien se audita
             estado = ("VIOLACION_INTEGRIDAD" if violations else "FALLO_CALIDAD" if calidad == "FAIL"
                       else "OK" if ok else f"FALLO_rc{proc.returncode}")
-            row = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "task_id": a.task_id, "etiqueta": a.label,
+            row = {"fecha": time.strftime("%Y-%m-%d %H:%M"), "task_id": a.task_id, "etiqueta": " ".join(x for x in (a.label, f"candidata:{a.model_candidate}" if candidate_applies(provider) else "") if x),
                    "rol": a.role, "intento": attempt, "perfil": a.profile, "proveedor": provider,
                    "modelo": stats["modelo_efectivo"] if stats["modelo_efectivo"] != "NO_OBSERVADO" else model_for(provider, prof["effort"], cfg) + " (planeado)",
                    "esfuerzo": prof["effort"], "estado": estado, "coordinacion": len(chain) + 1, "calidad": calidad, **stats,

@@ -22,8 +22,10 @@
       "readiness_score": 4,
       "observed_runtime": "CHAT_CONNECTED_GITHUB_ONLY",
       "model_candidates": [
-        "GPT-6 consumer family, según el selector del plan",
-        "ChatGPT Work GPT-6.2 Sol/Astra solo si el plan y superficie los muestran"
+        "GPT-6.3 Astra: complex coding, visual design and analysis, subject to account picker",
+        "GPT-6.2 Sol: everyday work",
+        "GPT-6 Luna: bounded repeatable work",
+        "GPT-6.1 Terra: visual reasoning, if available"
       ],
       "effort_policy": [
         "instant_or_light_if_available",
@@ -70,7 +72,9 @@
         "authenticated_runtime_invocation": 0,
         "complete_handoff_and_qa": 0
       },
-      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified"
+      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified",
+      "installed_cli_version": "0.177.1",
+      "local_catalog_observation": "2026-12-27: cached visible models include GPT-6.3 Astra (low through ultra and persistent), GPT-6.2 Sol, GPT-6.1 Terra. Cache is not proof of quota. Authenticated runs completed the same day with 6.3 Astra, 6.2 Sol and 6.1 Sol (4/4 each; effective model not reported by CLI). See docs/altiora-improvement/mejora-continua/COMPARATIVA-MODELOS-2026-12-27.md."
     },
     {
       "id": "claude",
@@ -79,9 +83,10 @@
       "observed_runtime": "HISTORICAL_ONLY",
       "model_candidates": [
         "Claude Haiku 5.5",
-        "Claude Sonnet 5.5",
-        "Claude Opus 5.5",
-        "Claude Fable 5.2 (si la cuenta lo expone)"
+        "Claude Sonnet 5.6 (public candidate; active PREAMBRA remains 5.5)",
+        "Claude Opus 5.6 (public candidate; active PREAMBRA remains 5.5)",
+        "Claude Sonnet/Opus 5.5 (existing pinned fallback)",
+        "Claude Fable 5.2 (if exposed)"
       ],
       "effort_policy": [
         "low",
@@ -100,7 +105,9 @@
         "authenticated_runtime_invocation": 0,
         "complete_handoff_and_qa": 0
       },
-      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified"
+      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified",
+      "installed_cli_version": "2.1.354",
+      "local_catalog_observation": "2026-12-27: authenticated CLI runs confirmed effective models Opus 5.6 and Sonnet 5.6 (4/4 each). Sonnet 5.6 is an opt-in candidate; active profiles remain 5.5. Account data-use setting not verified. See docs/altiora-improvement/mejora-continua/COMPARATIVA-MODELOS-2026-12-27.md."
     },
     {
       "id": "antigravity",
@@ -108,11 +115,12 @@
       "readiness_score": 6,
       "observed_runtime": "HISTORICAL_ONLY",
       "model_candidates": [
-        "Gemini 4 Neon (default)",
-        "Gemini 4 Hydrogen",
-        "Gemini 4 Carbon",
-        "Orchestrator Neon/Carbon fixed effort if enabled",
-        "Claude 5.5 partner models only if enabled"
+        "Gemini Neon (eligible plans, planning)",
+        "Gemini Helium (public all-plan fast executor candidate)",
+        "Gemini Hydrogen (fallback)",
+        "Gemini Carbon (eligible plans)",
+        "Orchestrator: planner and executor with plan-dependent availability",
+        "Claude 5.5 partners if enabled"
       ],
       "retired_2026_11_30": [
         "Gemini 3.8 Flash",
@@ -138,7 +146,9 @@
         "authenticated_runtime_invocation": 0,
         "complete_handoff_and_qa": 0
       },
-      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified"
+      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified",
+      "installed_cli_version": "1.4.12",
+      "local_catalog_observation": "2026-12-27: agy models failed only in a restricted shell; in a normal shell it lists Helium, Neon, Hydrogen and Carbon. Helium, Neon and Hydrogen completed 3/4 runs each (first calls timed out at 150 s; effective model not reported). Quota not observed. No active mapping changed. See docs/altiora-improvement/mejora-continua/COMPARATIVA-MODELOS-2026-12-27.md."
     },
     {
       "id": "orca",
@@ -149,9 +159,9 @@
       "effort_policy": [],
       "orca_launchable": "N_A",
       "model_runtime": "N_A",
-      "latest_public_version_checked": "v1.4.261",
-      "latest_public_version_checked_on": "2026-11-17",
-      "installed_runtime_version": "UNKNOWN_2026-11-17",
+      "latest_public_version_checked": "v1.4.324",
+      "latest_public_version_checked_on": "2026-12-27",
+      "installed_runtime_version": "1.4.310",
       "readiness_breakdown": {
         "shared_instructions": 2,
         "official_product_docs": 2,
@@ -159,7 +169,8 @@
         "authenticated_runtime_invocation": 0,
         "complete_handoff_and_qa": 0
       },
-      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified"
+      "score_evidence": "GitHub Actions CI check Windows/Linux, run 44187310079 (PR #90); no desktop authentication verified",
+      "local_catalog_observation": "1.4.310 passes the read-only command contract (npm run orca:compat). 1.4.324 not run. See docs/altiora-improvement/mejora-continua/ORCA-1.4.324.md."
     }
   ],
   "validations": {
@@ -207,13 +218,38 @@
       "url": "https://github.com/stablyai/orca/blob/main/docs/site/content/docs/cli/orchestration.mdx",
       "checked_on": "2026-11-17",
       "scope": "Orca runtime and orchestration prerequisites"
+    },
+    {
+      "vendor": "openai",
+      "url": "https://learn.chatgpt.com/docs/models",
+      "checked_on": "2026-12-27",
+      "scope": "Astra 6.3, Sol 6.2 and proportional model selection"
+    },
+    {
+      "vendor": "anthropic",
+      "url": "https://code.claude.com/docs/en/changelog",
+      "checked_on": "2026-12-27",
+      "scope": "Sonnet/Opus 5.6 model IDs, effort and retention considerations"
+    },
+    {
+      "vendor": "google",
+      "url": "https://antigravity.google/docs/models/",
+      "checked_on": "2026-12-27",
+      "scope": "Helium, Neon, Hydrogen, Orchestrator access and effort by plan"
+    },
+    {
+      "vendor": "orca",
+      "url": "https://github.com/stablyai/orca/releases/tag/v1.4.324",
+      "checked_on": "2026-12-27",
+      "scope": "Public stable release observed, not installed"
     }
   ],
-  "next_action": "Run python scripts/preambra-orca-smoke.py, then local Orca first-task read-only execution and independent QA.",
+  "next_action": "Use the opt-in Sonnet 5.6 candidate on real bounded tasks before changing active profiles; measure Opus 5.6 at high effort; observe Codex and AGY quota. Review Orca upgrade in isolation with rollback. No automatic installation. Readiness scores were not recalculated after the 2026-12-27 authenticated runs.",
   "review_policy": {
     "trigger": "Before model routing on a substantial task, and whenever a provider announces a change",
     "source_priority": "Official model picker and provider documentation; runtime CLI proof outranks static docs for access",
     "stale_after_days_for_public_catalog": 14,
     "note": "This does not install a scheduled background watcher or refresh models automatically."
-  }
+  },
+  "catalog_reviewed_on": "2026-12-27"
 }

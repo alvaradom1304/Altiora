@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "status": "CANDIDATE",
+  "created": "2026-12-27",
+  "note": "Opcional: solo se aplica con --model-candidate claude-sonnet-5-6. No cambia profiles.json. Rollback: quitar la bandera o borrar este archivo.",
+  "replaces": {"claude": {"medium": "claude-sonnet-5-5"}},
+  "models": {"claude": {"medium": "claude-sonnet-5-6"}},
+  "evidence": "docs/altiora-improvement/mejora-continua/COMPARATIVA-MODELOS-2026-12-27.md"
+}

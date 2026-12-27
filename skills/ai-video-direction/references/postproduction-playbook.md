@@ -2,6 +2,10 @@
 
 **Ámbito:** extensión operativa de `ai-video-direction` para editar grabaciones reales desde Claude Code o Antigravity. No es un agente nuevo ni un renderizador autónomo. Activación: «edita estos clips», «une las tomas», «monta el Reel», «añade motion graphics», «exporta el anuncio».
 
+## Tomas generadas con IA: control por toma antes del montaje
+
+Para clips generados (Flow u otra herramienta), llevar un plan JSON por pieza y consultar el siguiente paso con `npm run production:shots -- --plan <ruta.json>` (`-- --template` imprime la plantilla). Orden: ficha de personaje y ficha del local aprobadas → prueba liviana → QA por toma → aprobación ligada al SHA-256 de esa prueba → render 1080p → montaje con el SOP de abajo y `production:qa`. Solo se repite la toma fallida, máximo dos veces; después se crea una toma nueva y la agotada se marca con `replaced_by`, sin borrarla, para conservar sus unidades. El control no genera video, no abre los archivos y no autoriza créditos ni publicación.
+
 ## Resultado y límites de ejecución
 
 La salida esperada, **cuando existen videos accesibles y herramientas instaladas**, es un MP4 reproducible, fuentes editables, manifiesto del montaje y reporte QA. No confundir diseñar un montaje con renderizarlo. Sin acceso a los videos, entregar plantilla y estado `BLOCKED`, no un «video final». Cada paso indica `NOT_RUN/PASS/FAIL`.
