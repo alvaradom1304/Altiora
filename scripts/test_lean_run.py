@@ -1054,5 +1054,64 @@ class CodeModePilotTest(unittest.TestCase):
         self.assertEqual(m["modelo_efectivo"], "claude-sonnet-5-5")
 
 
+class CandidataModeloTest(unittest.TestCase):
+    NAME = "claude-sonnet-5-6"
+
+    def write(self, directory, **changes):
+        data = json.loads((lean.CANDIDATES_DIR / f"{self.NAME}.json").read_text(encoding="utf-8"))
+        data.update(changes)
+        Path(directory, "x.json").write_text(json.dumps(data), encoding="utf-8")
+
+    def test_only_the_declared_model_changes_and_base_is_untouched(self):
+        before = copy.deepcopy(CFG)
+        cand = lean.apply_candidate(CFG, self.NAME)
+        self.assertEqual(CFG, before)
+        self.assertEqual(pf(args(), cfg=cand)["model_planned"], "claude-sonnet-5-6")
+        self.assertEqual(pf(args())["model_planned"], "claude-sonnet-5-5")  # rollback = sin bandera
+        cand["models"]["claude"]["medium"] = before["models"]["claude"]["medium"]
+        self.assertEqual(cand, before)
+
+    def test_rejects_security_changes_stale_base_and_bad_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            for changes in ({"security": {"deny_tools": []}}, {"status": "ACTIVE"}, {"models": {}},
+                            {"replaces": {"claude": {"medium": "claude-sonnet-4-5"}}}, {"replaces": {}},
+                            {"models": {"claude": {"ultra": "claude-opus-5-6"}}},
+                            {"models": {"claude": {"medium": "--dangerously-skip-permissions"}}},
+                            {"models": {"otro": {"medium": "x"}}}):
+                self.write(d, **changes)
+                with self.subTest(changes=changes), self.assertRaises(ValueError):
+                    lean.apply_candidate(CFG, "x", Path(d))
+        for name in ("../profiles", "", "no-existe"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                lean.apply_candidate(CFG, name)
+
+    def test_retired_catalog_still_blocks_a_candidate(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.write(d, models={"claude": {"medium": "claude-sonnet-4-5"}})
+            cand = lean.apply_candidate(CFG, "x", Path(d))
+        r = pf(args(provider="claude", no_fallback=True), cfg=cand)
+        self.assertEqual(r["status"], "BLOCKED")
+
+    def test_candidate_that_would_not_apply_is_blocked(self):
+        for extra in (["--provider", "codex"], ["--provider", "claude", "--effort", "low"]):
+            with self.subTest(extra=extra), patch.object(lean.shutil, "which", side_effect=lambda p: f"/bin/{p}.exe"), \
+                    patch.object(lean, "codex_version", return_value="0.177.1"), patch("builtins.print") as out:
+                rc = lean.main(["--check", "--project", "altiora", "--cwd", str(ROOT),
+                                "--model-candidate", self.NAME, *extra])
+                self.assertEqual(rc, 2)
+                self.assertIn("no se aplica", out.call_args[0][0])
+
+    def test_deeply_nested_candidate_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "x.json").write_text("[" * 200000, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                lean.apply_candidate(CFG, "x", Path(d))
+
+    def test_main_blocks_invalid_candidate_without_running(self):
+        with patch.object(lean, "run_provider") as run, patch("builtins.print"):
+            self.assertEqual(lean.main(["--check", "--model-candidate", "no-existe"]), 2)
+        run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

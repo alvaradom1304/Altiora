@@ -1,4 +1,7 @@
 # PREAMBRA | Enrutamiento multi-IA y evaluación de capacidades
+
+> **Corte 2026-12-27:** consultar [matriz multi-IA actualizada](preambra-model-matrix.json) para inventario local y novedades de catalogo. Las tablas historicas conservan su fecha. Modelos 5.6, Helium y Orca v1.4.324 son candidatos documentados, no migracion activa ni prueba de cuota. El acceso y una comparacion pequena ya se hicieron ([resultados](../altiora-improvement/mejora-continua/COMPARATIVA-MODELOS-2026-12-27.md)): Sonnet 5.6 es candidata opcional y la configuracion vigente no cambia.
+
 **Revisión de fuentes públicas:** 2026-11-17 (Costa Rica); **actualización 2026-11-30**: retiradas de Antigravity, lista observada en la cuenta (`agy models`, caché de modelos de Codex del 2026-11-30) y Antigravity como candidato no exclusivo. **Estado:** política operativa propuesta, no prueba de acceso a modelos ni benchmark.
 
 ## Propósito y precedencia

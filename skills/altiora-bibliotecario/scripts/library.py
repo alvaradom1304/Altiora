@@ -147,7 +147,29 @@ ALIASES = {
     'investigar': 'research investigacion',
     'web': 'web frontend nextjs',
     'redactar': 'copywriting',
+    # Continuidad de personaje en video con IA (clips cortos, fotogramas, ficha).
+    'clip': 'video continuity cinematic',
+    'clips': 'video continuity cinematic',
+    'fotograma': 'video storyboarding frames',
+    'fotogramas': 'video storyboarding frames',
+    'reel': 'video',
+    'reels': 'video',
+    'videos': 'video',
+    'personaje': 'video character continuity',
+    'continuidad': 'continuity video',
+    # «Validar» una entrega pide revisión de calidad independiente.
+    'validar': 'qa quality review',
 }
+
+# Terms that mark a request as audiovisual. Used only to resolve ambiguous words.
+VISUAL_TERMS = {'video', 'videos', 'clip', 'clips', 'fotograma', 'fotogramas', 'reel', 'reels',
+                'escena', 'escenas', 'personaje', 'rodaje', 'cinematic', 'storyboarding',
+                'vestuario'}
+
+# «Validar» means delivery QA only next to something delivered; validating demand,
+# prices or an idea is research.
+RESEARCH_TERMS = {'usuario', 'usuarios', 'cliente', 'clientes', 'compra'}
+DELIVERY_TERMS = VISUAL_TERMS | {'entrega', 'entregable', 'recorrido', 'render', 'prototipo'}
 
 # Function words are not evidence of a pertinent capability. Without filtering,
 # a generic request such as "quiero que me ayudes con esto" ranks unrelated
@@ -166,10 +188,47 @@ def indexed_terms(value):
 
 
 def find(catalog, query, limit=5):
-    query_identifiers = set(re.findall(r'[\w-]+', normalize(query)))
+    text = normalize(query)
+    query_identifiers = set(re.findall(r'[\w-]+', text))
+    # Preserve explicit finance intent in Spanish rather than relying on generic words.
+    if re.search(r'\b(?:flujos?|flow)\s+de\s+(?:caja|efectivo)\b', text):
+        query_identifiers.add('cash-flow-analysis')
+    # A Google business listing is local SEO; otherwise «google» only matches cloud skills.
+    if re.search(r'\b(?:perfil|ficha)\s+de\s+google\b(?!\s+(?:flow|ads|cloud|analytics|sheets)\b)', text):
+        query_identifiers.add('local-seo')
+    # An ad explicitly made in Flow is visual even without the word video. Up to five words
+    # may sit in between («anuncio para Instagram con Flow»), within the same clause;
+    # «flow de caja», «flow de compra» or a checkout keep their own meaning.
+    ad_in_flow = re.search(r'\b(?:anuncios?|publicidad|spots?)'
+                           r'(?:\s+(?!(?:y|e|o|u|ni|checkout|pagos?|cobros?)\b)[\w-]+){0,5}?'
+                           r'\s+(?:en|con|usando)\s+(?:google\s+)?flow\b'
+                           r'(?!\s+(?:mensual\s+)?(?:de\s+)?(?:caja|efectivo|compras?|pagos?|cobros?|ventas?'
+                           r'|trabajo|registro|conversion(?:es)?|usuarios?|checkout|financiero|operativo)\b)', text)
+    if ad_in_flow:
+        query_identifiers.add('ai-video-direction')
     words = query_identifiers - STOP_WORDS
+    if ad_in_flow:
+        words.add('video')
+    # Flow (video tool) and local (filming location) are ambiguous by themselves.
+    # «caja» alone is not finance: it is also a product box.
+    if words & VISUAL_TERMS:
+        if re.search(r'\b(?:user|checkout)\s+flow\b', text):
+            query_identifiers.add('user-flow')
+        if not words & {'cash', 'finanzas', 'financiero', 'liquidez', 'cash-flow-analysis'}:
+            words.discard('flow')
+        # «Google Flow» names the video tool; any other mention of Google is a listing signal.
+        local_intent = (words & {'seo', 'posicionamiento', 'busqueda', 'busquedas', 'maps', 'local-seo'}
+                        or re.search(r'\bnegocios?\s+local', text)
+                        or re.search(r'\bgoogle\b(?!\s+flow\b)', text))
+        if not local_intent:
+            words.discard('local')
+    else:
+        # «Continuidad» also means business continuity; expand it only for visual work.
+        words.discard('continuidad')
     expanded = set(words)
     for word in words:
+        if word == 'validar' and (words & RESEARCH_TERMS or not words & DELIVERY_TERMS):
+            continue
         expanded.update(ALIASES.get(word, '').split())
     ranked = []
     for entry in catalog['entries']:
